@@ -43,7 +43,7 @@ Each client is bound to one holder. Missing or blank holder numbers are rejected
 | `minIntervalMs` | `5000`                      | Minimum request spacing per client                         |
 | `fetch`         | Native `fetch`              | Injectable transport                                       |
 
-Requests are serialized per client. Separate clients and processes do not share a rate limiter. There are no automatic retries, cookie persistence, or redirects.
+Requests are serialized per client. A timeout rejects the caller immediately, but subsequent requests wait until the underlying transport and response-body read settle. An injected transport that ignores cancellation and never settles will keep later requests queued; queue waiting is excluded from `timeoutMs`. Separate clients and processes do not share a rate limiter. There are no automatic retries, cookie persistence, or redirects.
 
 ### Results and errors
 

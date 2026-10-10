@@ -102,6 +102,45 @@ describe("requests", () => {
     expect(fetcher.mock.calls[0]![1]?.signal?.aborted).toBe(true);
   });
 
+  it.each(["resolve", "reject"] as const)(
+    "holds the queue after timeout until the ignored-abort transport settles (%s)",
+    async (outcome) => {
+      vi.useFakeTimers();
+      let resolveTransport!: (response: Response) => void;
+      let rejectTransport!: (error: Error) => void;
+      const pending = new Promise<Response>((resolve, reject) => {
+        resolveTransport = resolve;
+        rejectTransport = reject;
+      });
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockReturnValueOnce(pending)
+        .mockImplementation(async () => json());
+      const client = new PremiumBondsClient({
+        holderNumber: holder,
+        fetch: fetcher,
+        timeoutMs: 100,
+        minIntervalMs: 0,
+      });
+      const first = expect(client.getCurrentDraw()).rejects.toMatchObject({ code: "timeout" });
+      const second = client.getRecentHistory();
+
+      await vi.advanceTimersByTimeAsync(100);
+      await first;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(fetcher.mock.calls[0]![1]?.signal?.aborted).toBe(true);
+
+      if (outcome === "resolve") {
+        resolveTransport(json());
+      } else {
+        rejectTransport(new Error("Late transport failure"));
+      }
+      await expect(second).resolves.toMatchObject({ status: "no_win" });
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it("times out while reading a stalled body", async () => {
     vi.useFakeTimers();
 
@@ -116,6 +155,37 @@ describe("requests", () => {
 
     await vi.advanceTimersByTimeAsync(50);
     await assertion;
+  });
+
+  it("holds the queue until a timed-out response body settles", async () => {
+    vi.useFakeTimers();
+    let body!: ReadableStreamDefaultController<Uint8Array>;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        body = controller;
+      },
+    });
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(stream, { headers: { "content-type": "application/json" } }),
+      )
+      .mockImplementation(async () => json());
+    const client = new PremiumBondsClient({
+      holderNumber: holder,
+      fetch: fetcher,
+      timeoutMs: 100,
+      minIntervalMs: 0,
+    });
+    const first = expect(client.getCurrentDraw()).rejects.toMatchObject({ code: "timeout" });
+    const second = client.getRecentHistory();
+    await vi.advanceTimersByTimeAsync(100);
+    await first;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    body.error(new Error("Late body failure"));
+    await expect(second).resolves.toMatchObject({ status: "no_win" });
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
   it("rejects HTML challenges and malformed JSON", async () => {

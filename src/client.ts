@@ -67,7 +67,7 @@ export class PremiumBondsClient {
       return Promise.reject(new TypeError("Invalid check mode"));
     }
 
-    const work = this.queue.then(async () => {
+    const scheduled = this.queue.then(async () => {
       const wait =
         this.lastStarted === undefined
           ? 0
@@ -82,15 +82,17 @@ export class PremiumBondsClient {
       return this.request(mode);
     });
 
-    this.queue = work.then(
-      () => undefined,
-      () => undefined,
-    );
+    this.queue = scheduled
+      .then((request) => request.settled)
+      .then(
+        () => undefined,
+        () => undefined,
+      );
 
-    return work;
+    return scheduled.then((request) => request.result);
   }
 
-  private async request(mode: CheckMode): Promise<Result> {
+  private request(mode: CheckMode): { result: Promise<Result>; settled: Promise<void> } {
     const controller = new AbortController();
     let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -148,23 +150,33 @@ export class PremiumBondsClient {
       return normalizeResponse(input, mode, this.holderNumber);
     };
 
-    try {
-      return await Promise.race([perform(), deadline]);
-    } catch (error) {
-      if (timedOut) {
-        throw new PremiumBondsError("timeout", "NS&I request timed out");
-      }
+    const transport = perform();
+    // Caller timeout and transport completion are separate: abort may be ignored.
+    const settled = transport.then(
+      () => undefined,
+      () => undefined,
+    );
+    const result = (async () => {
+      try {
+        return await Promise.race([transport, deadline]);
+      } catch (error) {
+        if (timedOut) {
+          throw new PremiumBondsError("timeout", "NS&I request timed out");
+        }
 
-      if (error instanceof PremiumBondsError) {
-        throw error;
-      }
+        if (error instanceof PremiumBondsError) {
+          throw error;
+        }
 
-      throw new PremiumBondsError(
-        "network",
-        "NS&I request failed; check connectivity or access restrictions. Request was not retried",
-      );
-    } finally {
-      clearTimeout(timer);
-    }
+        throw new PremiumBondsError(
+          "network",
+          "NS&I request failed; check connectivity or access restrictions. Request was not retried",
+        );
+      } finally {
+        clearTimeout(timer);
+      }
+    })();
+
+    return { result, settled };
   }
 }
