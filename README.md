@@ -91,7 +91,7 @@ Amounts accept pounds, optional leading `£`, correctly grouped thousands separa
 
 Duplicate normalized records use the tuple `[drawDate ?? raw.date, bondNumber, amountPence]`. Repeated copies collapse; different bonds or amounts in the same draw remain separate. Original history remains available in `raw`. Identical legitimate prizes with identical bond/date/amount cannot be distinguished without an upstream prize identifier. Date/bond alone is not always a sufficient uniqueness constraint. A future Sheets integration should upsert on the stable key, keep raw dates when unresolved, and reconcile keys if date normalization changes. No persistence is implemented here.
 
-## Development and package checks
+## Development
 
 From the repository checkout:
 
@@ -102,14 +102,9 @@ npm run format:check
 npm run typecheck
 npm test
 npm run build
-npm pack --dry-run
 ```
 
 The lockfile pins dependencies. Unit tests use synthetic responses and a local mock HTTP server, never NS&I. `npm run format` applies oxfmt formatting; `npm run lint:fix` applies safe oxlint fixes. Lint warnings fail the check. Build output, package tarballs and private environment files are ignored by Git.
-
-`npm pack` builds the package through its `prepack` script. Before a release, inspect the dry-run file list, then install the tarball in a separate application and verify the SDK import and CLI. The package publishes compiled files from `dist/`, along with npm's standard package metadata and documentation. It does not package tests or private environment files.
-
-Publishing is a separate release action: after checks pass and the release metadata is reviewed, a maintainer with npm publishing access can run `npm publish`. Building, packing, pushing to GitHub and publishing a cloud environment do not publish an npm package.
 
 ## Live smoke test
 
@@ -127,4 +122,4 @@ The standalone client can be imported into a read-only MCP server, a monthly sch
 
 ## License
 
-The package is currently `UNLICENSED`: no open-source reuse license has been granted. Choose a license before publication if you intend to permit reuse. See `LICENSE`.
+The package is currently `UNLICENSED`: no open-source reuse license has been granted. See `LICENSE`.
