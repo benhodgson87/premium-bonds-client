@@ -3,7 +3,7 @@ export { PremiumBondsClient, PremiumBondsError } from "./client.js";
 export type {
   ClientOptions,
   ErrorCode,
-  Period,
+  CheckMode,
   Prize,
   RawPrize,
   RawResponse,

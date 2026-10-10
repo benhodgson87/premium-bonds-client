@@ -26,12 +26,12 @@ console.log(result.status, result.totalPrizeValuePence);
 
 Each client is bound to one holder. Missing or blank holder numbers are rejected at construction.
 
-| Method                 | Requested period               |
-| ---------------------- | ------------------------------ |
-| `getCurrentDraw()`     | `this_month`                   |
-| `getRecentHistory()`   | `last_six_month`               |
-| `getUnclaimedPrizes()` | `unclaimed_prize`              |
-| `check(period)`        | Any of the three periods above |
+| Method                 | Check mode                   |
+| ---------------------- | ---------------------------- |
+| `getCurrentDraw()`     | `this_month`                 |
+| `getRecentHistory()`   | `last_six_month`             |
+| `getUnclaimedPrizes()` | `unclaimed_prize`            |
+| `check(mode)`          | Any of the three modes above |
 
 ### Options
 
@@ -47,7 +47,7 @@ Requests are serialized per client. Separate clients and processes do not share 
 
 ### Results and errors
 
-Results contain `period`, `holderNumber`, `status`, `prizes`, `totalPrizeValue`, `totalPrizeValuePence`, `retrievedAt`, and `raw`. A valid `no_win` response has no prizes and a zero total.
+Results contain `mode`, `holderNumber`, `status`, `prizes`, `totalPrizeValue`, `totalPrizeValuePence`, `retrievedAt`, and `raw`. A valid `no_win` response has no prizes and a zero total.
 
 Each prize contains `bondNumber`, `amount`, `amountPence`, `drawDate`, `drawMonth`, `deduplicationKey`, and `raw`. Monetary calculations use integer pence; pound values are conveniences. Valid ISO dates populate `drawDate`. Recognized English month labels and ISO year-month values populate `drawMonth` without inventing a day. Unrecognized dates retain their raw value.
 

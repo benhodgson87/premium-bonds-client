@@ -6,7 +6,7 @@ import {
   parsePrizeAmount,
   parseDrawDate,
   parseDrawMonth,
-  periods,
+  checkModes,
 } from "../src/client.js";
 
 const holder = "123456789";
@@ -45,18 +45,18 @@ const setup = (response: Response = json(), options = {}) => {
 afterEach(() => vi.useRealTimers());
 
 describe("requests", () => {
-  it.each(periods)("sends %s and normalizes no-win", async (period) => {
+  it.each(checkModes)("sends %s and normalizes no-win", async (mode) => {
     const { client, fetcher } = setup();
-    const result = await client.check(period);
+    const result = await client.check(mode);
     const [url, request] = fetcher.mock.calls[0]!;
 
     expect(url).toBe("https://www.nsandi.com/premium-bonds-have-i-won-ajax");
     expect(request).toMatchObject({ method: "POST", credentials: "omit", redirect: "error" });
     expect(request?.body?.toString()).toBe(
-      `field_premium_bond_number=${holder}&field_premium_bond_period=${period}`,
+      `field_premium_bond_number=${holder}&field_premium_bond_period=${mode}`,
     );
     expect(result).toMatchObject({
-      period,
+      mode,
       holderNumber: holder,
       status: "no_win",
       prizes: [],
@@ -76,7 +76,7 @@ describe("requests", () => {
     expect(fetcher.mock.calls[0]![1]?.body?.toString()).toContain("A%26B+%2B%2F%3D");
   });
 
-  it("maps convenience methods to all periods", async () => {
+  it("maps convenience methods to all check modes", async () => {
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => json());
     const client = new PremiumBondsClient({
       holderNumber: holder,
@@ -92,7 +92,7 @@ describe("requests", () => {
       fetcher.mock.calls.map((call) =>
         (call[1]?.body as URLSearchParams | undefined)?.get("field_premium_bond_period"),
       ),
-    ).toEqual([...periods]);
+    ).toEqual([...checkModes]);
   });
 
   it("uses configurable endpoint", async () => {

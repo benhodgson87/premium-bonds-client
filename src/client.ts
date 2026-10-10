@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-export const periods = ["this_month", "last_six_month", "unclaimed_prize"] as const;
+export const checkModes = ["this_month", "last_six_month", "unclaimed_prize"] as const;
 
-export type Period = (typeof periods)[number];
+export type CheckMode = (typeof checkModes)[number];
 
 export const DEFAULT_ENDPOINT = "https://www.nsandi.com/premium-bonds-have-i-won-ajax";
 
@@ -45,7 +45,7 @@ export interface Prize {
 }
 
 export interface Result {
-  period: Period;
+  mode: CheckMode;
   holderNumber: string;
   status: "no_win" | "win";
   prizes: Prize[];
@@ -150,7 +150,7 @@ const placeholder = (entry: RawPrize) =>
 
 export function normalizeResponse(
   input: unknown,
-  period: Period,
+  mode: CheckMode,
   holderNumber: string,
   retrievedAt = new Date().toISOString(),
 ): Result {
@@ -228,7 +228,7 @@ export function normalizeResponse(
   }
 
   return {
-    period,
+    mode,
     holderNumber,
     status: raw.status,
     prizes,
@@ -303,9 +303,9 @@ export class PremiumBondsClient {
     return this.check("unclaimed_prize");
   }
 
-  check(period: Period): Promise<Result> {
-    if (!periods.includes(period)) {
-      return Promise.reject(new TypeError("Invalid period"));
+  check(mode: CheckMode): Promise<Result> {
+    if (!checkModes.includes(mode)) {
+      return Promise.reject(new TypeError("Invalid check mode"));
     }
 
     const work = this.queue.then(async () => {
@@ -320,7 +320,7 @@ export class PremiumBondsClient {
 
       this.lastStarted = Date.now();
 
-      return this.request(period);
+      return this.request(mode);
     });
 
     this.queue = work.then(
@@ -331,7 +331,7 @@ export class PremiumBondsClient {
     return work;
   }
 
-  private async request(period: Period): Promise<Result> {
+  private async request(mode: CheckMode): Promise<Result> {
     const controller = new AbortController();
     let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -351,7 +351,7 @@ export class PremiumBondsClient {
         },
         body: new URLSearchParams({
           field_premium_bond_number: this.holderNumber,
-          field_premium_bond_period: period,
+          field_premium_bond_period: mode,
         }),
         signal: controller.signal,
         credentials: "omit",
@@ -386,7 +386,7 @@ export class PremiumBondsClient {
         return invalid("NS&I returned invalid JSON");
       }
 
-      return normalizeResponse(input, period, this.holderNumber);
+      return normalizeResponse(input, mode, this.holderNumber);
     };
 
     try {
