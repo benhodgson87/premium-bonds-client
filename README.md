@@ -1,10 +1,8 @@
 # Premium Bonds client
 
-A small TypeScript library for the **unofficial, unsupported** NS&I Premium Bonds prize-checker endpoint. Requires Node.js 22+ and uses ES modules. The package has not yet been published to npm.
+A small TypeScript library for the **unofficial, unsupported** NS&I Premium Bonds prize-checker endpoint. Requires Node.js 22+ and uses ES modules.
 
 ## Installation
-
-Once available on npm:
 
 ```sh
 npm install premium-bonds-client
@@ -61,7 +59,7 @@ Results and raw responses contain personal financial information. Select the fie
 
 NS&I may change or restrict this endpoint without notice. Verify important results with the official prize checker.
 
-**The winning-response schema remains provisional.** Only a live no-win response has been verified; winning tests use synthetic fixtures. Unsupported response shapes fail validation.
+Unsupported response shapes fail validation.
 
 ## Development
 
