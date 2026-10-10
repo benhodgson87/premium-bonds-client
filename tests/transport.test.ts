@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { expect, it } from "vitest";
-import { PremiumBondsClient } from "../src/client.js";
+import { PremiumBondsClient } from "../src/index.js";
 
 it("uses native fetch against a local mock HTTP endpoint", async () => {
   let body = "";
