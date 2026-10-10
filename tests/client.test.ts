@@ -1,134 +1,225 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PremiumBondsClient, PremiumBondsError, normalizeResponse, parsePrizeAmount, parseDrawDate, periods } from '../src/client.js';
-const holder = '123456789';
-const zero = { prize: '0', bond_number: '0', date: '' };
-const base = { status: 'no_win', header: "Sorry you didn't win", tagline: 'Good luck next month', holder_number: holder, history: [zero] };
-const prize = { prize: '£1,000.50', bond_number: 'AB123', date: '2026-10-01' };
-const winning = (history = [prize]) => ({ ...base, status: 'win', history });
-const json = (input: unknown = base) => new Response(JSON.stringify(input), { headers: { 'content-type': 'application/json' } });
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  PremiumBondsClient,
+  PremiumBondsError,
+  normalizeResponse,
+  parsePrizeAmount,
+  parseDrawDate,
+  periods,
+} from "../src/client.js";
+const holder = "123456789";
+const zero = { prize: "0", bond_number: "0", date: "" };
+const base = {
+  status: "no_win",
+  header: "Sorry you didn't win",
+  tagline: "Good luck next month",
+  holder_number: holder,
+  history: [zero],
+};
+const prize = { prize: "£1,000.50", bond_number: "AB123", date: "2026-10-01" };
+const winning = (history = [prize]) => ({ ...base, status: "win", history });
+const json = (input: unknown = base) =>
+  new Response(JSON.stringify(input), { headers: { "content-type": "application/json" } });
 const setup = (response: Response = json(), options = {}) => {
   const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response);
-  return { fetcher, client: new PremiumBondsClient({ fetch: fetcher, minIntervalMs: 0, ...options }) };
+  return {
+    fetcher,
+    client: new PremiumBondsClient({ fetch: fetcher, minIntervalMs: 0, ...options }),
+  };
 };
 afterEach(() => vi.useRealTimers());
-describe('requests', () => {
-  it.each(periods)('sends %s and normalizes no-win', async period => {
+describe("requests", () => {
+  it.each(periods)("sends %s and normalizes no-win", async (period) => {
     const { client, fetcher } = setup();
     const result = await client.check(holder, period);
     const [url, request] = fetcher.mock.calls[0]!;
-    expect(url).toBe('https://www.nsandi.com/premium-bonds-have-i-won-ajax');
-    expect(request).toMatchObject({ method: 'POST', credentials: 'omit', redirect: 'error' });
-    expect(request?.body?.toString()).toBe(`field_premium_bond_number=${holder}&field_premium_bond_period=${period}`);
-    expect(result).toMatchObject({ period, holderNumber: holder, status: 'no_win', prizes: [], totalPrizeValue: 0 });
+    expect(url).toBe("https://www.nsandi.com/premium-bonds-have-i-won-ajax");
+    expect(request).toMatchObject({ method: "POST", credentials: "omit", redirect: "error" });
+    expect(request?.body?.toString()).toBe(
+      `field_premium_bond_number=${holder}&field_premium_bond_period=${period}`,
+    );
+    expect(result).toMatchObject({
+      period,
+      holderNumber: holder,
+      status: "no_win",
+      prizes: [],
+      totalPrizeValue: 0,
+    });
     expect(Number.isFinite(Date.parse(result.retrievedAt))).toBe(true);
   });
-  it('encodes special characters with URLSearchParams', async () => {
-    const special = 'A&B +/=';
+  it("encodes special characters with URLSearchParams", async () => {
+    const special = "A&B +/=";
     const { client, fetcher } = setup(json({ ...base, holder_number: special }));
     await client.getCurrentDraw(special);
-    expect(fetcher.mock.calls[0]![1]?.body?.toString()).toContain('A%26B+%2B%2F%3D');
+    expect(fetcher.mock.calls[0]![1]?.body?.toString()).toContain("A%26B+%2B%2F%3D");
   });
-  it('maps convenience methods to all periods', async () => {
+  it("maps convenience methods to all periods", async () => {
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => json());
     const client = new PremiumBondsClient({ fetch: fetcher, minIntervalMs: 0 });
-    await client.getCurrentDraw(holder); await client.getRecentHistory(holder); await client.getUnclaimedPrizes(holder);
-    expect(fetcher.mock.calls.map(call => (call[1]?.body as URLSearchParams).get('field_premium_bond_period'))).toEqual([...periods]);
-  });
-  it('uses configurable endpoint', async () => {
-    const { client, fetcher } = setup(json(), { endpoint: 'https://example.com/check' });
     await client.getCurrentDraw(holder);
-    expect(fetcher.mock.calls[0]![0]).toBe('https://example.com/check');
+    await client.getRecentHistory(holder);
+    await client.getUnclaimedPrizes(holder);
+    expect(
+      fetcher.mock.calls.map((call) =>
+        (call[1]?.body as URLSearchParams | undefined)?.get("field_premium_bond_period"),
+      ),
+    ).toEqual([...periods]);
   });
-  it.each([403, 429, 500])('reports HTTP %s without retries', async status => {
-    const { client, fetcher } = setup(new Response('blocked', { status }));
-    await expect(client.getCurrentDraw(holder)).rejects.toMatchObject({ code: 'http', httpStatus: status });
+  it("uses configurable endpoint", async () => {
+    const { client, fetcher } = setup(json(), { endpoint: "https://example.com/check" });
+    await client.getCurrentDraw(holder);
+    expect(fetcher.mock.calls[0]![0]).toBe("https://example.com/check");
+  });
+  it.each([403, 429, 500])("reports HTTP %s without retries", async (status) => {
+    const { client, fetcher } = setup(new Response("blocked", { status }));
+    await expect(client.getCurrentDraw(holder)).rejects.toMatchObject({
+      code: "http",
+      httpStatus: status,
+    });
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
-  it('reports network failures without exposing underlying sensitive errors', async () => {
+  it("reports network failures without exposing underlying sensitive errors", async () => {
     const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new Error(`failed for ${holder}`));
     const client = new PremiumBondsClient({ fetch: fetcher, minIntervalMs: 0 });
-    await expect(client.getCurrentDraw(holder)).rejects.toMatchObject({ code: 'network' });
+    await expect(client.getCurrentDraw(holder)).rejects.toMatchObject({ code: "network" });
     await expect(client.getCurrentDraw(holder)).rejects.not.toThrow(holder);
   });
-  it('enforces timeout even when transport ignores abort', async () => {
+  it("enforces timeout even when transport ignores abort", async () => {
     vi.useFakeTimers();
     const fetcher = vi.fn<typeof fetch>().mockImplementation(() => new Promise(() => {}));
     const client = new PremiumBondsClient({ fetch: fetcher, timeoutMs: 100 });
-    const assertion = expect(client.getCurrentDraw(holder)).rejects.toMatchObject({ code: 'timeout' });
+    const assertion = expect(client.getCurrentDraw(holder)).rejects.toMatchObject({
+      code: "timeout",
+    });
     await vi.advanceTimersByTimeAsync(100);
     await assertion;
     expect(fetcher.mock.calls[0]![1]?.signal?.aborted).toBe(true);
   });
-  it('times out while reading a stalled body', async () => {
+  it("times out while reading a stalled body", async () => {
     vi.useFakeTimers();
     const stream = new ReadableStream({ start() {} });
-    const { client } = setup(new Response(stream, { headers: { 'content-type': 'application/json' } }), { timeoutMs: 50 });
-    const assertion = expect(client.getCurrentDraw(holder)).rejects.toMatchObject({ code: 'timeout' });
-    await vi.advanceTimersByTimeAsync(50); await assertion;
+    const { client } = setup(
+      new Response(stream, { headers: { "content-type": "application/json" } }),
+      { timeoutMs: 50 },
+    );
+    const assertion = expect(client.getCurrentDraw(holder)).rejects.toMatchObject({
+      code: "timeout",
+    });
+    await vi.advanceTimersByTimeAsync(50);
+    await assertion;
   });
-  it('rejects HTML challenges and malformed JSON', async () => {
-    for (const response of [new Response('<html>challenge</html>'), new Response('{', { headers: { 'content-type': 'application/json' } })]) {
+  it("rejects HTML challenges and malformed JSON", async () => {
+    for (const response of [
+      new Response("<html>challenge</html>"),
+      new Response("{", { headers: { "content-type": "application/json" } }),
+    ]) {
       const { client, fetcher } = setup(response);
-      await expect(client.getCurrentDraw(holder)).rejects.toMatchObject({ code: 'validation' });
+      await expect(client.getCurrentDraw(holder)).rejects.toMatchObject({ code: "validation" });
       expect(fetcher).toHaveBeenCalledTimes(1);
     }
   });
-  it('spaces concurrent requests conservatively', async () => {
+  it("spaces concurrent requests conservatively", async () => {
     vi.useFakeTimers();
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => json());
     const client = new PremiumBondsClient({ fetch: fetcher, minIntervalMs: 5000 });
-    const first = client.getCurrentDraw(holder); const second = client.getRecentHistory(holder);
+    const first = client.getCurrentDraw(holder);
+    const second = client.getRecentHistory(holder);
     await first;
-    await vi.advanceTimersByTimeAsync(4999); expect(fetcher).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1); await second; expect(fetcher).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await second;
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
-  it('continues queue after a failed request', async () => {
-    const fetcher = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error()).mockResolvedValueOnce(json());
+  it("continues queue after a failed request", async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValueOnce(json());
     const client = new PremiumBondsClient({ fetch: fetcher, minIntervalMs: 0 });
     await expect(client.getCurrentDraw(holder)).rejects.toBeInstanceOf(PremiumBondsError);
-    await expect(client.getRecentHistory(holder)).resolves.toMatchObject({ status: 'no_win' });
+    await expect(client.getRecentHistory(holder)).resolves.toMatchObject({ status: "no_win" });
   });
-  it('rejects invalid configuration and empty holders', async () => {
+  it("rejects invalid configuration and empty holders", async () => {
     expect(() => new PremiumBondsClient({ timeoutMs: 0 })).toThrow();
     expect(() => new PremiumBondsClient({ minIntervalMs: -1 })).toThrow();
-    expect(() => new PremiumBondsClient({ endpoint: 'file:///tmp/test' })).toThrow();
+    expect(() => new PremiumBondsClient({ endpoint: "file:///tmp/test" })).toThrow();
     const { client, fetcher } = setup();
-    await expect(client.check('', 'this_month')).rejects.toThrow();
+    await expect(client.check("", "this_month")).rejects.toThrow();
     expect(fetcher).not.toHaveBeenCalled();
   });
 });
-describe('normalization (provisional synthetic winning schema)', () => {
-  it('normalizes a single prize and retains raw fields', () => {
-    const result = normalizeResponse(winning(), 'this_month', holder);
-    expect(result.prizes[0]).toMatchObject({ amount: 1000.50, amountPence: 100050, drawDate: '2026-10-01', raw: prize });
-    expect(result.totalPrizeValue).toBe(1000.50);
+describe("normalization (provisional synthetic winning schema)", () => {
+  it("normalizes a single prize and retains raw fields", () => {
+    const result = normalizeResponse(winning(), "this_month", holder);
+    expect(result.prizes[0]).toMatchObject({
+      amount: 1000.5,
+      amountPence: 100050,
+      drawDate: "2026-10-01",
+      raw: prize,
+    });
+    expect(result.totalPrizeValue).toBe(1000.5);
   });
-  it('deduplicates exact records and preserves distinct prizes in the same draw', () => {
-    const other = { ...prize, bond_number: 'CD456', prize: '25' };
-    const sameBond = { ...prize, prize: '50' };
-    const result = normalizeResponse(winning([prize, prize, other, sameBond]), 'last_six_month', holder);
+  it("deduplicates exact records and preserves distinct prizes in the same draw", () => {
+    const other = { ...prize, bond_number: "CD456", prize: "25" };
+    const sameBond = { ...prize, prize: "50" };
+    const result = normalizeResponse(
+      winning([prize, prize, other, sameBond]),
+      "last_six_month",
+      holder,
+    );
     expect(result.prizes).toHaveLength(3);
     expect(result.totalPrizeValuePence).toBe(107550);
-    expect(new Set(result.prizes.map(p => p.deduplicationKey)).size).toBe(3);
+    expect(new Set(result.prizes.map((p) => p.deduplicationKey)).size).toBe(3);
   });
-  it('preserves uncertain dates instead of guessing', () => {
-    const result = normalizeResponse(winning([{ ...prize, date: 'October 2026' }]), 'this_month', holder);
+  it("preserves uncertain dates instead of guessing", () => {
+    const result = normalizeResponse(
+      winning([{ ...prize, date: "October 2026" }]),
+      "this_month",
+      holder,
+    );
     expect(result.prizes[0]?.drawDate).toBeNull();
-    expect(result.prizes[0]?.raw.date).toBe('October 2026');
+    expect(result.prizes[0]?.raw.date).toBe("October 2026");
   });
-  it.each([null, {}, { ...base, status: 'unknown' }, { ...base, history: {} }, { ...base, holder_number: 'other' }, { ...base, history: [prize] }, winning([]), winning([zero]), winning([{ ...prize, prize: '£???' }]), winning([{ ...prize, prize: '0' }]), winning([{ ...prize, date: '' }])])('rejects unexpected or inconsistent data: %#', input => {
-    expect(() => normalizeResponse(input, 'this_month', holder)).toThrow(PremiumBondsError);
+  it.each([
+    null,
+    {},
+    { ...base, status: "unknown" },
+    { ...base, history: {} },
+    { ...base, holder_number: "other" },
+    { ...base, history: [prize] },
+    winning([]),
+    winning([zero]),
+    winning([{ ...prize, prize: "£???" }]),
+    winning([{ ...prize, prize: "0" }]),
+    winning([{ ...prize, date: "" }]),
+  ])("rejects unexpected or inconsistent data: %#", (input) => {
+    expect(() => normalizeResponse(input, "this_month", holder)).toThrow(PremiumBondsError);
   });
-  it('retains unknown raw fields', () => {
-    const result = normalizeResponse({ ...base, extra: { future: true } }, 'this_month', holder);
+  it("retains unknown raw fields", () => {
+    const result = normalizeResponse({ ...base, extra: { future: true } }, "this_month", holder);
     expect(result.raw.extra).toEqual({ future: true });
   });
-  it('omits a placeholder among real winning records', () => {
-    expect(normalizeResponse(winning([zero, prize]), 'this_month', holder).prizes).toHaveLength(1);
+  it("omits a placeholder among real winning records", () => {
+    expect(normalizeResponse(winning([zero, prize]), "this_month", holder).prizes).toHaveLength(1);
   });
 });
-describe('amounts and dates', () => {
-  it.each([['25', 2500], ['£25', 2500], ['£ 1,000', 100000], ['1,234.56', 123456], ['0.1', 10]])('parses %s', (raw, expected) => expect(parsePrizeAmount(raw)).toBe(expected));
-  it.each(['', '-25', '1,23', '25 pounds', '1.001', 'NaN', '1e3', '99999999999999999'])('rejects %s', raw => expect(() => parsePrizeAmount(raw)).toThrow());
-  it.each([['2024-02-29', '2024-02-29'], ['2026-02-29', null], ['01/02/2026', null], ['October 2026', null]])('handles date %s', (raw, expected) => expect(parseDrawDate(raw)).toBe(expected));
+describe("amounts and dates", () => {
+  it.each([
+    ["25", 2500],
+    ["£25", 2500],
+    ["£ 1,000", 100000],
+    ["1,234.56", 123456],
+    ["0.1", 10],
+  ])("parses %s", (raw, expected) => expect(parsePrizeAmount(raw)).toBe(expected));
+  it.each(["", "-25", "1,23", "25 pounds", "1.001", "NaN", "1e3", "99999999999999999"])(
+    "rejects %s",
+    (raw) => expect(() => parsePrizeAmount(raw)).toThrow(),
+  );
+  it.each([
+    ["2024-02-29", "2024-02-29"],
+    ["2026-02-29", null],
+    ["01/02/2026", null],
+    ["October 2026", null],
+  ])("handles date %s", (raw, expected) => expect(parseDrawDate(raw)).toBe(expected));
 });

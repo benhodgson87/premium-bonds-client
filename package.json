@@ -2,8 +2,8 @@
   "name": "premium-bonds-client",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "description": "Defensive client for the unofficial NS&I Premium Bonds prize checker",
+  "type": "module",
   "exports": {
     ".": {
       "types": "./dist/client.d.ts",
@@ -15,18 +15,24 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json",
     "test": "vitest run",
     "check": "tsx src/cli.ts",
-    "smoke": "tsx src/smoke.ts"
-  },
-  "engines": {
-    "node": ">=22"
+    "smoke": "tsx src/smoke.ts",
+    "lint": "oxlint --deny-warnings src tests",
+    "lint:fix": "oxlint --fix --deny-warnings src tests",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check ."
   },
   "dependencies": {
     "zod": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "oxfmt": "^0.72.0",
+    "oxlint": "^1.87.0",
     "tsx": "^4.0.0",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

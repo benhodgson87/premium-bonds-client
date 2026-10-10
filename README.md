@@ -8,10 +8,14 @@ Requires Node.js 22 or later and npm.
 
 ```sh
 npm ci
+npm run lint
+npm run format:check
 npm run typecheck
 npm test
 npm run build
 ```
+
+Run `npm run format` to apply oxfmt formatting and `npm run lint:fix` for safe oxlint fixes. `npm run lint` treats warnings as failures.
 
 The lockfile pins dependencies. Unit tests use synthetic responses and a local mock HTTP server, never NS&I. Build output and private environment files are ignored by Git.
 
@@ -31,7 +35,7 @@ Human output includes status, count, total and individual prizes. JSON output in
 ## Library
 
 ```ts
-import { PremiumBondsClient } from './dist/client.js';
+import { PremiumBondsClient } from "./dist/client.js";
 
 const client = new PremiumBondsClient({ timeoutMs: 15_000, minIntervalMs: 5_000 });
 const result = await client.getCurrentDraw(process.env.NSANDI_HOLDER_NUMBER!);
