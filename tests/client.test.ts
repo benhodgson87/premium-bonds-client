@@ -5,6 +5,7 @@ import {
   normalizeResponse,
   parsePrizeAmount,
   parseDrawDate,
+  parseDrawMonth,
   periods,
 } from "../src/client.js";
 
@@ -282,6 +283,7 @@ describe("normalization (provisional synthetic winning schema)", () => {
     );
 
     expect(result.prizes[0]?.drawDate).toBeNull();
+    expect(result.prizes[0]?.drawMonth).toBe("2026-10");
     expect(result.prizes[0]?.raw.date).toBe("October 2026");
   });
 
@@ -299,6 +301,57 @@ describe("normalization (provisional synthetic winning schema)", () => {
     winning([{ ...prize, date: "" }]),
   ])("rejects unexpected or inconsistent data: %#", (input) => {
     expect(() => normalizeResponse(input, "this_month", holder)).toThrow(PremiumBondsError);
+  });
+
+  it("reports invalid holders without exposing their number", async () => {
+    const { client, fetcher } = setup(
+      json({
+        ...base,
+        holder_number: "is invalid",
+        header: "Invalid holder's number",
+      }),
+    );
+
+    await expect(client.getCurrentDraw()).rejects.toMatchObject({
+      code: "invalid_holder",
+      message: "NS&I rejected the holder number",
+    });
+
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("normalizes multiple prizes with month labels without inventing a draw day", async () => {
+    const entries = [
+      { prize: "100", bond_number: "SYNTHETIC-A", date: "October 2026" },
+      { prize: "100", bond_number: "SYNTHETIC-B", date: "October 2026" },
+      { prize: "25", bond_number: "SYNTHETIC-C", date: "October 2026" },
+    ];
+    const { client } = setup(json(winning(entries)));
+
+    const result = await client.getCurrentDraw();
+
+    expect(result.totalPrizeValue).toBe(225);
+    expect(result.prizes).toHaveLength(3);
+    expect(result.prizes.every((p) => p.drawDate === null && p.drawMonth === "2026-10")).toBe(true);
+    expect(result.prizes.map((p) => p.raw)).toEqual(entries);
+  });
+
+  it("deduplicates equivalent month labels while preserving different bonds and amounts", () => {
+    const entry = { ...prize, date: "October 2026" };
+    const result = normalizeResponse(
+      winning([
+        entry,
+        { ...entry, date: " october  2026 " },
+        { ...entry, date: "2026-10" },
+        { ...entry, bond_number: "ANOTHER-BOND" },
+        { ...entry, prize: "25" },
+      ]),
+      "last_six_month",
+      holder,
+    );
+
+    expect(result.prizes).toHaveLength(3);
+    expect(result.raw.history).toHaveLength(5);
   });
 
   it("retains unknown raw fields", () => {
@@ -332,4 +385,22 @@ describe("amounts and dates", () => {
     ["01/02/2026", null],
     ["October 2026", null],
   ])("handles date %s", (raw, expected) => expect(parseDrawDate(raw)).toBe(expected));
+});
+
+describe("draw month parsing", () => {
+  it.each([
+    ["January 2026", "2026-01"],
+    ["December 2026", "2026-12"],
+    [" october  2026 ", "2026-10"],
+    ["2026-10", "2026-10"],
+    ["2024-02-29", "2024-02"],
+    ["2026-02-29", null],
+    ["2026-13", null],
+    ["Oct 2026", null],
+    ["01/02/2026", null],
+    ["October", null],
+    ["", null],
+  ])("parses %s without guessing", (value, expected) => {
+    expect(parseDrawMonth(value)).toBe(expected);
+  });
 });

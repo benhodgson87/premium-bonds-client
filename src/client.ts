@@ -35,9 +35,12 @@ export interface Prize {
 
   /** ISO calendar date only when the raw date is unambiguous; otherwise null. */
   drawDate: string | null;
+
+  /** ISO year-month when the draw month is unambiguous, without inventing a day. */
+  drawMonth: string | null;
   raw: RawPrize;
 
-  /** Stable exact-record identity; different amounts on the same bond/date stay distinct. */
+  /** Stable normalized-record identity; different amounts on the same bond/draw stay distinct. */
   deduplicationKey: string;
 }
 
@@ -52,7 +55,7 @@ export interface Result {
   raw: RawResponse;
 }
 
-export type ErrorCode = "validation" | "http" | "network" | "timeout";
+export type ErrorCode = "validation" | "invalid_holder" | "http" | "network" | "timeout";
 
 export class PremiumBondsError extends Error {
   constructor(
@@ -100,6 +103,48 @@ export function parseDrawDate(value: string): string | null {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null;
 }
 
+const monthNames = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+];
+
+export function parseDrawMonth(value: string): string | null {
+  const clean = value.trim();
+  const date = parseDrawDate(clean);
+
+  if (date) {
+    return date.slice(0, 7);
+  }
+
+  if (/^\d{4}-(?:0[1-9]|1[0-2])$/.test(clean)) {
+    return clean;
+  }
+
+  const match = /^([a-z]+)\s+(\d{4})$/i.exec(clean);
+
+  if (!match) {
+    return null;
+  }
+
+  const month = monthNames.indexOf(match[1]!.toLowerCase());
+
+  if (month < 0) {
+    return null;
+  }
+
+  return `${match[2]}-${String(month + 1).padStart(2, "0")}`;
+}
+
 const placeholder = (entry: RawPrize) =>
   entry.prize === "0" && entry.bond_number === "0" && entry.date === "";
 
@@ -116,6 +161,10 @@ export function normalizeResponse(
   }
 
   const raw = parsed.data;
+
+  if (raw.holder_number === "is invalid") {
+    throw new PremiumBondsError("invalid_holder", "NS&I rejected the holder number");
+  }
 
   if (raw.holder_number !== holderNumber) {
     return invalid("Response holder number does not match the request");
@@ -145,8 +194,9 @@ export function normalizeResponse(
     }
 
     const drawDate = parseDrawDate(entry.date);
+    const drawMonth = parseDrawMonth(entry.date);
     const deduplicationKey = JSON.stringify([
-      drawDate ?? entry.date,
+      drawDate ?? drawMonth ?? entry.date,
       entry.bond_number,
       amountPence,
     ]);
@@ -161,6 +211,7 @@ export function normalizeResponse(
       amountPence,
       amount: amountPence / 100,
       drawDate,
+      drawMonth,
       raw: entry,
       deduplicationKey,
     });
