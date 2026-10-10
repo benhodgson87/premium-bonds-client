@@ -1,6 +1,5 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { spawnSync } from "node:child_process";
 import { expect, it } from "vitest";
 import { PremiumBondsClient } from "../src/client.js";
 
@@ -51,20 +50,5 @@ it("uses native fetch against a local mock HTTP endpoint", async () => {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
     );
-  }
-});
-
-it("CLI rejects missing holder numbers and invalid periods without requests", () => {
-  const env = { ...process.env, NSANDI_HOLDER_NUMBER: "" };
-
-  for (const args of [[], ["--period", "invalid"]]) {
-    const result = spawnSync(process.execPath, ["--import", "tsx", "src/cli.ts", ...args], {
-      env,
-      encoding: "utf8",
-    });
-
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toMatch(args.length ? /--period must be/ : /Set NSANDI_HOLDER_NUMBER/);
   }
 });

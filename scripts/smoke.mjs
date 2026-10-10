@@ -1,4 +1,4 @@
-import { PremiumBondsClient } from "./client.js";
+import { PremiumBondsClient } from "../dist/index.js";
 
 try {
   const holder = process.env.NSANDI_HOLDER_NUMBER;

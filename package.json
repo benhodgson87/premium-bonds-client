@@ -12,34 +12,30 @@
   "bugs": {
     "url": "https://github.com/benhodgson87/premium-bonds-mcp/issues"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/benhodgson87/premium-bonds-mcp.git"
-  },
-  "bin": {
-    "premium-bonds-check": "./dist/cli.js"
   },
   "files": [
     "dist"
   ],
   "type": "module",
-  "main": "./dist/client.js",
-  "types": "./dist/client.d.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/client.d.ts",
-      "import": "./dist/client.js"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node scripts/clean.mjs && tsc",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json",
     "test": "vitest run",
-    "check": "tsx src/cli.ts",
-    "smoke": "tsx src/smoke.ts",
-    "lint": "oxlint --deny-warnings src tests",
-    "lint:fix": "oxlint --fix --deny-warnings src tests",
+    "smoke": "npm run build && node scripts/smoke.mjs",
+    "lint": "oxlint --deny-warnings src tests scripts",
+    "lint:fix": "oxlint --fix --deny-warnings src tests scripts",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "prepack": "npm run build"
@@ -51,7 +47,6 @@
     "@types/node": "^22.0.0",
     "oxfmt": "^0.72.0",
     "oxlint": "^1.87.0",
-    "tsx": "^4.0.0",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"
   },
