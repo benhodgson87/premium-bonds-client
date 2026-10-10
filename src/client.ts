@@ -64,7 +64,9 @@ export class PremiumBondsClient {
 
   check(mode: CheckMode): Promise<Result> {
     if (!checkModes.includes(mode)) {
-      return Promise.reject(new TypeError("Invalid check mode"));
+      return Promise.reject(
+        new TypeError(`Invalid check mode. Must be one of ${checkModes.join(", ")}`),
+      );
     }
 
     const scheduled = this.queue.then(async () => {

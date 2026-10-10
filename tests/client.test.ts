@@ -56,6 +56,18 @@ describe("requests", () => {
     ).toEqual([...checkModes]);
   });
 
+  it("lists supported modes without fetching when the mode is invalid", async () => {
+    const { client, fetcher } = setup();
+    // JavaScript callers can supply values outside the TypeScript union.
+    // @ts-expect-error Intentionally invalid check mode.
+    const result = client.check("invalid");
+    await expect(result).rejects.toBeInstanceOf(TypeError);
+    await expect(result).rejects.toThrow(
+      "Invalid check mode. Must be one of this_month, last_six_month, unclaimed_prize",
+    );
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("uses configurable endpoint", async () => {
     const { client, fetcher } = setup(json(), { endpoint: "https://example.com/check" });
 
