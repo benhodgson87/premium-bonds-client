@@ -1,6 +1,6 @@
 # Premium Bonds client
 
-A small TypeScript library for the **unofficial, unsupported** NS&I Premium Bonds prize-checker endpoint. Requires Node.js 22+ and uses ES modules.
+A TypeScript client for the **unofficial, unsupported** NS&I Premium Bonds prize-checker endpoint. Requires Node.js 22+ and uses ES modules.
 
 ## Installation
 
@@ -10,7 +10,7 @@ npm install premium-bonds-client
 
 ## Usage
 
-Supply the holder number as a string in the constructor. The library does not read environment variables. Reuse the same client for subsequent checks.
+Supply the holder number as a string in the constructor. Reuse the same client for subsequent checks.
 
 ```ts
 import { PremiumBondsClient } from "premium-bonds-client";
@@ -60,21 +60,6 @@ Results and raw responses contain personal financial information. Select the fie
 NS&I may change or restrict this endpoint without notice. Verify important results with the official prize checker.
 
 Unsupported response shapes fail validation.
-
-## Development
-
-```sh
-npm ci
-npm run lint
-npm run format:check
-npm run typecheck
-npm test
-npm run build
-```
-
-Tests use mocked responses and a local HTTP server; they never call NS&I. `npm run format` formats the repository.
-
-For an explicitly invoked single live check, configure `NSANDI_HOLDER_NUMBER` privately and run `npm run smoke`. This developer-only script is excluded from the package and default tests. In proxy-backed Node environments, enable supported environment-proxy handling as required. No live request is retried.
 
 ## License
 
