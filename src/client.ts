@@ -31,6 +31,12 @@ export class PremiumBondsClient {
     this.timeoutMs = options.timeoutMs ?? 15_000;
     this.minIntervalMs = options.minIntervalMs ?? 5_000;
 
+    this.validateRequestTiming();
+
+    this.fetcher = options.fetch ?? globalThis.fetch;
+  }
+
+  private validateRequestTiming(): void {
     if (!Number.isFinite(this.timeoutMs) || this.timeoutMs <= 0 || this.timeoutMs > 2_147_483_647) {
       throw new TypeError("Invalid timeoutMs");
     }
@@ -42,8 +48,6 @@ export class PremiumBondsClient {
     ) {
       throw new TypeError("Invalid minIntervalMs");
     }
-
-    this.fetcher = options.fetch ?? globalThis.fetch;
   }
 
   getCurrentDraw(): Promise<Result> {
