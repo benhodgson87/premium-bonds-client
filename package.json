@@ -8,14 +8,14 @@
     "sdk",
     "typescript"
   ],
-  "homepage": "https://github.com/benhodgson87/premium-bonds-mcp#readme",
+  "homepage": "https://github.com/benhodgson87/premium-bonds-client#readme",
   "bugs": {
-    "url": "https://github.com/benhodgson87/premium-bonds-mcp/issues"
+    "url": "https://github.com/benhodgson87/premium-bonds-client/issues"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/benhodgson87/premium-bonds-mcp.git"
+    "url": "git+https://github.com/benhodgson87/premium-bonds-client.git"
   },
   "files": [
     "dist"
