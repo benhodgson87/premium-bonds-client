@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { PremiumBondsClient, periods, type Period } from "./client.js";
 
