@@ -32,7 +32,12 @@ const setup = (response: Response = json(), options = {}) => {
 
   return {
     fetcher,
-    client: new PremiumBondsClient({ fetch: fetcher, minIntervalMs: 0, ...options }),
+    client: new PremiumBondsClient({
+      holderNumber: holder,
+      fetch: fetcher,
+      minIntervalMs: 0,
+      ...options,
+    }),
   };
 };
 
@@ -41,7 +46,7 @@ afterEach(() => vi.useRealTimers());
 describe("requests", () => {
   it.each(periods)("sends %s and normalizes no-win", async (period) => {
     const { client, fetcher } = setup();
-    const result = await client.check(holder, period);
+    const result = await client.check(period);
     const [url, request] = fetcher.mock.calls[0]!;
 
     expect(url).toBe("https://www.nsandi.com/premium-bonds-have-i-won-ajax");
@@ -61,20 +66,26 @@ describe("requests", () => {
 
   it("encodes special characters with URLSearchParams", async () => {
     const special = "A&B +/=";
-    const { client, fetcher } = setup(json({ ...base, holder_number: special }));
+    const { client, fetcher } = setup(json({ ...base, holder_number: special }), {
+      holderNumber: special,
+    });
 
-    await client.getCurrentDraw(special);
+    await client.getCurrentDraw();
 
     expect(fetcher.mock.calls[0]![1]?.body?.toString()).toContain("A%26B+%2B%2F%3D");
   });
 
   it("maps convenience methods to all periods", async () => {
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => json());
-    const client = new PremiumBondsClient({ fetch: fetcher, minIntervalMs: 0 });
+    const client = new PremiumBondsClient({
+      holderNumber: holder,
+      fetch: fetcher,
+      minIntervalMs: 0,
+    });
 
-    await client.getCurrentDraw(holder);
-    await client.getRecentHistory(holder);
-    await client.getUnclaimedPrizes(holder);
+    await client.getCurrentDraw();
+    await client.getRecentHistory();
+    await client.getUnclaimedPrizes();
 
     expect(
       fetcher.mock.calls.map((call) =>
@@ -86,7 +97,7 @@ describe("requests", () => {
   it("uses configurable endpoint", async () => {
     const { client, fetcher } = setup(json(), { endpoint: "https://example.com/check" });
 
-    await client.getCurrentDraw(holder);
+    await client.getCurrentDraw();
 
     expect(fetcher.mock.calls[0]![0]).toBe("https://example.com/check");
   });
@@ -94,7 +105,7 @@ describe("requests", () => {
   it.each([403, 429, 500])("reports HTTP %s without retries", async (status) => {
     const { client, fetcher } = setup(new Response("blocked", { status }));
 
-    await expect(client.getCurrentDraw(holder)).rejects.toMatchObject({
+    await expect(client.getCurrentDraw()).rejects.toMatchObject({
       code: "http",
       httpStatus: status,
     });
@@ -104,18 +115,22 @@ describe("requests", () => {
 
   it("reports network failures without exposing underlying sensitive errors", async () => {
     const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new Error(`failed for ${holder}`));
-    const client = new PremiumBondsClient({ fetch: fetcher, minIntervalMs: 0 });
+    const client = new PremiumBondsClient({
+      holderNumber: holder,
+      fetch: fetcher,
+      minIntervalMs: 0,
+    });
 
-    await expect(client.getCurrentDraw(holder)).rejects.toMatchObject({ code: "network" });
-    await expect(client.getCurrentDraw(holder)).rejects.not.toThrow(holder);
+    await expect(client.getCurrentDraw()).rejects.toMatchObject({ code: "network" });
+    await expect(client.getCurrentDraw()).rejects.not.toThrow(holder);
   });
 
   it("enforces timeout even when transport ignores abort", async () => {
     vi.useFakeTimers();
 
     const fetcher = vi.fn<typeof fetch>().mockImplementation(() => new Promise(() => {}));
-    const client = new PremiumBondsClient({ fetch: fetcher, timeoutMs: 100 });
-    const assertion = expect(client.getCurrentDraw(holder)).rejects.toMatchObject({
+    const client = new PremiumBondsClient({ holderNumber: holder, fetch: fetcher, timeoutMs: 100 });
+    const assertion = expect(client.getCurrentDraw()).rejects.toMatchObject({
       code: "timeout",
     });
 
@@ -133,7 +148,7 @@ describe("requests", () => {
       new Response(stream, { headers: { "content-type": "application/json" } }),
       { timeoutMs: 50 },
     );
-    const assertion = expect(client.getCurrentDraw(holder)).rejects.toMatchObject({
+    const assertion = expect(client.getCurrentDraw()).rejects.toMatchObject({
       code: "timeout",
     });
 
@@ -148,7 +163,7 @@ describe("requests", () => {
     ]) {
       const { client, fetcher } = setup(response);
 
-      await expect(client.getCurrentDraw(holder)).rejects.toMatchObject({ code: "validation" });
+      await expect(client.getCurrentDraw()).rejects.toMatchObject({ code: "validation" });
 
       expect(fetcher).toHaveBeenCalledTimes(1);
     }
@@ -158,9 +173,13 @@ describe("requests", () => {
     vi.useFakeTimers();
 
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => json());
-    const client = new PremiumBondsClient({ fetch: fetcher, minIntervalMs: 5000 });
-    const first = client.getCurrentDraw(holder);
-    const second = client.getRecentHistory(holder);
+    const client = new PremiumBondsClient({
+      holderNumber: holder,
+      fetch: fetcher,
+      minIntervalMs: 5000,
+    });
+    const first = client.getCurrentDraw();
+    const second = client.getRecentHistory();
 
     await first;
     await vi.advanceTimersByTimeAsync(4999);
@@ -178,22 +197,53 @@ describe("requests", () => {
       .fn<typeof fetch>()
       .mockRejectedValueOnce(new Error())
       .mockResolvedValueOnce(json());
-    const client = new PremiumBondsClient({ fetch: fetcher, minIntervalMs: 0 });
+    const client = new PremiumBondsClient({
+      holderNumber: holder,
+      fetch: fetcher,
+      minIntervalMs: 0,
+    });
 
-    await expect(client.getCurrentDraw(holder)).rejects.toBeInstanceOf(PremiumBondsError);
-    await expect(client.getRecentHistory(holder)).resolves.toMatchObject({ status: "no_win" });
+    await expect(client.getCurrentDraw()).rejects.toBeInstanceOf(PremiumBondsError);
+    await expect(client.getRecentHistory()).resolves.toMatchObject({ status: "no_win" });
   });
 
-  it("rejects invalid configuration and empty holders", async () => {
-    expect(() => new PremiumBondsClient({ timeoutMs: 0 })).toThrow();
-    expect(() => new PremiumBondsClient({ minIntervalMs: -1 })).toThrow();
-    expect(() => new PremiumBondsClient({ endpoint: "file:///tmp/test" })).toThrow();
+  it("rejects invalid configuration and missing or blank holders", () => {
+    expect(() => new PremiumBondsClient({ holderNumber: holder, timeoutMs: 0 })).toThrow();
+    expect(() => new PremiumBondsClient({ holderNumber: holder, minIntervalMs: -1 })).toThrow();
+    expect(
+      () => new PremiumBondsClient({ holderNumber: holder, endpoint: "file:///tmp/test" }),
+    ).toThrow();
 
-    const { client, fetcher } = setup();
+    const fetcher = vi.fn<typeof fetch>();
 
-    await expect(client.check("", "this_month")).rejects.toThrow();
+    for (const holderNumber of ["", "   "]) {
+      expect(() => new PremiumBondsClient({ holderNumber, fetch: fetcher })).toThrow(
+        "Holder number is required",
+      );
+    }
+
+    // JavaScript callers may omit the required TypeScript option.
+    // @ts-expect-error Missing required holderNumber.
+    expect(() => new PremiumBondsClient({ fetch: fetcher })).toThrow("Holder number is required");
 
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("keeps the constructor holder even if the caller changes its options object", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => json());
+    const options = { holderNumber: holder, fetch: fetcher, minIntervalMs: 0 };
+    const client = new PremiumBondsClient(options);
+
+    options.holderNumber = "another-holder";
+
+    const result = await client.getCurrentDraw();
+
+    expect(result.holderNumber).toBe(holder);
+    expect(
+      (fetcher.mock.calls[0]![1]?.body as URLSearchParams | undefined)?.get(
+        "field_premium_bond_number",
+      ),
+    ).toBe(holder);
   });
 });
 

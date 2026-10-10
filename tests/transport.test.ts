@@ -38,8 +38,9 @@ it("uses native fetch against a local mock HTTP endpoint", async () => {
     }
 
     const result = await new PremiumBondsClient({
+      holderNumber: "synthetic",
       endpoint: `http://127.0.0.1:${address.port}/check`,
-    }).getCurrentDraw("synthetic");
+    }).getCurrentDraw();
 
     expect(result.status).toBe("no_win");
     expect(contentType).toBe("application/x-www-form-urlencoded");

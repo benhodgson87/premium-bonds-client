@@ -189,6 +189,7 @@ export function normalizeResponse(
 }
 
 export interface ClientOptions {
+  holderNumber: string;
   endpoint?: string;
   timeoutMs?: number;
 
@@ -198,6 +199,7 @@ export interface ClientOptions {
 }
 
 export class PremiumBondsClient {
+  private readonly holderNumber: string;
   private readonly endpoint: string;
   private readonly timeoutMs: number;
   private readonly minIntervalMs: number;
@@ -205,7 +207,13 @@ export class PremiumBondsClient {
   private queue: Promise<void> = Promise.resolve();
   private lastStarted: number | undefined;
 
-  constructor(options: ClientOptions = {}) {
+  constructor(options: ClientOptions) {
+    if (typeof options?.holderNumber !== "string" || !options.holderNumber.trim()) {
+      throw new TypeError("Holder number is required");
+    }
+
+    this.holderNumber = options.holderNumber;
+
     this.endpoint = options.endpoint ?? DEFAULT_ENDPOINT;
 
     const url = new URL(this.endpoint);
@@ -232,23 +240,19 @@ export class PremiumBondsClient {
     this.fetcher = options.fetch ?? globalThis.fetch;
   }
 
-  getCurrentDraw(holderNumber: string): Promise<Result> {
-    return this.check(holderNumber, "this_month");
+  getCurrentDraw(): Promise<Result> {
+    return this.check("this_month");
   }
 
-  getRecentHistory(holderNumber: string): Promise<Result> {
-    return this.check(holderNumber, "last_six_month");
+  getRecentHistory(): Promise<Result> {
+    return this.check("last_six_month");
   }
 
-  getUnclaimedPrizes(holderNumber: string): Promise<Result> {
-    return this.check(holderNumber, "unclaimed_prize");
+  getUnclaimedPrizes(): Promise<Result> {
+    return this.check("unclaimed_prize");
   }
 
-  check(holderNumber: string, period: Period): Promise<Result> {
-    if (typeof holderNumber !== "string" || !holderNumber.trim()) {
-      return Promise.reject(new TypeError("Holder number is required"));
-    }
-
+  check(period: Period): Promise<Result> {
     if (!periods.includes(period)) {
       return Promise.reject(new TypeError("Invalid period"));
     }
@@ -265,7 +269,7 @@ export class PremiumBondsClient {
 
       this.lastStarted = Date.now();
 
-      return this.request(holderNumber, period);
+      return this.request(period);
     });
 
     this.queue = work.then(
@@ -276,7 +280,7 @@ export class PremiumBondsClient {
     return work;
   }
 
-  private async request(holderNumber: string, period: Period): Promise<Result> {
+  private async request(period: Period): Promise<Result> {
     const controller = new AbortController();
     let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -295,7 +299,7 @@ export class PremiumBondsClient {
           Accept: "application/json",
         },
         body: new URLSearchParams({
-          field_premium_bond_number: holderNumber,
+          field_premium_bond_number: this.holderNumber,
           field_premium_bond_period: period,
         }),
         signal: controller.signal,
@@ -331,7 +335,7 @@ export class PremiumBondsClient {
         return invalid("NS&I returned invalid JSON");
       }
 
-      return normalizeResponse(input, period, holderNumber);
+      return normalizeResponse(input, period, this.holderNumber);
     };
 
     try {

@@ -27,15 +27,14 @@ The package includes compiled JavaScript, TypeScript declarations, and the CLI. 
 
 ## SDK usage
 
-Pass the holder number as a **string argument to each method**. The SDK does not read environment variables or store a default holder number in its constructor. Your application decides how to obtain and protect the number.
+Pass the holder number as a **required constructor option**. Each client checks one holder; methods do not accept holder-number overrides. The SDK does not read environment variables. Your application decides how to obtain and protect the number. Missing or blank holder numbers are rejected when constructing the client.
 
 ```ts
 import { PremiumBondsClient } from "premium-bonds-client";
 
-const client = new PremiumBondsClient();
-
 async function checkCurrentDraw(holderNumber: string) {
-  const result = await client.getCurrentDraw(holderNumber);
+  const client = new PremiumBondsClient({ holderNumber });
+  const result = await client.getCurrentDraw();
 
   return {
     status: result.status,
@@ -47,14 +46,14 @@ async function checkCurrentDraw(holderNumber: string) {
 
 Reuse the client for subsequent checks. Each call makes a request; results are not cached.
 
-| Method                             | Period sent to NS&I            |
-| ---------------------------------- | ------------------------------ |
-| `getCurrentDraw(holderNumber)`     | `this_month`                   |
-| `getRecentHistory(holderNumber)`   | `last_six_month`               |
-| `getUnclaimedPrizes(holderNumber)` | `unclaimed_prize`              |
-| `check(holderNumber, period)`      | One of the three periods above |
+| Method                 | Period sent to NS&I            |
+| ---------------------- | ------------------------------ |
+| `getCurrentDraw()`     | `this_month`                   |
+| `getRecentHistory()`   | `last_six_month`               |
+| `getUnclaimedPrizes()` | `unclaimed_prize`              |
+| `check(period)`        | One of the three periods above |
 
-Options are `endpoint`, `timeoutMs`, `minIntervalMs` and an injectable `fetch`. The default endpoint is `https://www.nsandi.com/premium-bonds-have-i-won-ajax`. Requests are serialized and spaced at least five seconds apart per client instance. Reuse one instance; separate instances/processes do not share a limiter. Coordinate scheduled jobs yourself. Timeout covers the HTTP request and body reading, beginning after queue/rate-limit waiting. A custom fetch implementation should honor its abort signal to release resources.
+The required option is `holderNumber`. Optional settings are `endpoint`, `timeoutMs`, `minIntervalMs` and an injectable `fetch`. The default endpoint is `https://www.nsandi.com/premium-bonds-have-i-won-ajax`. Requests are serialized and spaced at least five seconds apart per client instance. Reuse one instance; separate instances/processes do not share a limiter. Coordinate scheduled jobs yourself. Timeout covers the HTTP request and body reading, beginning after queue/rate-limit waiting. A custom fetch implementation should honor its abort signal to release resources.
 
 The library result contains `period`, `holderNumber`, `status`, `prizes`, `totalPrizeValue` (GBP), `totalPrizeValuePence`, `retrievedAt` (UTC ISO timestamp), and `raw`. Raw response fields are preserved for inspection and are sensitive. Each prize has `bondNumber`, `amount`, `amountPence`, `drawDate`, `raw` and `deduplicationKey`. `PremiumBondsError.code` distinguishes `validation`, `http`, `network` and `timeout`; HTTP errors also contain `httpStatus`.
 

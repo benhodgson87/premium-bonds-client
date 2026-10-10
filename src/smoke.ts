@@ -7,7 +7,7 @@ try {
     throw new Error("Set NSANDI_HOLDER_NUMBER to run the explicitly invoked live smoke test");
   }
 
-  const result = await new PremiumBondsClient().getCurrentDraw(holder);
+  const result = await new PremiumBondsClient({ holderNumber: holder }).getCurrentDraw();
 
   console.log(`Live NS&I check: status=${result.status}, prizeCount=${result.prizes.length}`);
 } catch (error) {

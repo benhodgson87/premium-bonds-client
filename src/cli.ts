@@ -22,7 +22,9 @@ try {
     throw new Error("Set NSANDI_HOLDER_NUMBER in your environment");
   }
 
-  const result = await new PremiumBondsClient().check(holder, values.period as Period);
+  const result = await new PremiumBondsClient({ holderNumber: holder }).check(
+    values.period as Period,
+  );
 
   // CLI output deliberately excludes holderNumber and the raw response (which repeats it).
   const output = {
