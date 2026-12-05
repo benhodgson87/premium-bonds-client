@@ -29,6 +29,22 @@ jobs:
             echo "Package not present yet; waiting for the library PR to merge."
           fi
 
+  formatting:
+    needs: package-present
+    if: ${{ needs.package-present.outputs.present == 'true' }}
+    name: Check formatting (oxfmt)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+
   package:
     needs: package-present
     if: ${{ needs.package-present.outputs.present == 'true' }}
@@ -44,7 +60,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
