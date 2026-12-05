@@ -1,6 +1,6 @@
 # Premium Bonds client
 
-A TypeScript client that calls the same endpoint as the [NS&I Premium Bonds prize checker](https://www.nsandi.com/prize-checker). Requires Node.js 22+ and uses ES modules.
+A TypeScript client that calls the same endpoint as the [NS&I Premium Bonds prize checker](https://www.nsandi.com/prize-checker). Uses ES modules and supports Node.js 22+ and Cloudflare Workers.
 
 ## Choose a lookup
 
@@ -160,7 +160,7 @@ Read `checks` before treating the combined total as complete. If this month’s 
 
 The combined result still includes prizes from the successful check. If both lookups fail, the promise rejects with an `AggregateError` containing the errors in request order (this month, then last six months).
 
-Each single-lookup method rejects with a `PremiumBondsError` on failure. Its `code` is `invalid_holder`, `validation`, `http`, `network`, or `timeout`. HTTP failures include `httpStatus`. Zod validates incoming JSON, and the client checks that the records agree with the holder and win status.
+Each single-lookup method rejects with a `PremiumBondsError` on failure. Its `code` is `invalid_holder`, `validation`, `http`, `network`, `redirect`, or `timeout`. HTTP failures and redirects with a visible status include `httpStatus`. The client does not follow redirects. Zod validates incoming JSON, and the client checks that the records agree with the holder and win status.
 
 ### Inspect the upstream response
 

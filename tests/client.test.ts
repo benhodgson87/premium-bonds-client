@@ -21,7 +21,7 @@ describe("requests", () => {
     const [url, request] = fetcher.mock.calls[0]!;
 
     expect(url).toBe("https://www.nsandi.com/premium-bonds-have-i-won-ajax");
-    expect(request).toMatchObject({ method: "POST", credentials: "omit", redirect: "error" });
+    expect(request).toMatchObject({ method: "POST", credentials: "omit", redirect: "manual" });
     expect(request?.body?.toString()).toBe(
       `field_premium_bond_number=${holder}&field_premium_bond_period=${mode}`,
     );

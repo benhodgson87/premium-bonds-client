@@ -62,6 +62,10 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Test redirect handling in Workers
+        run: |
+          npm exec -- esbuild tests/workers/worker.mjs --bundle --format=esm --platform=browser --outfile=tests/workers/worker.bundle.mjs
+          npm exec --yes --package=workerd@1.20261006.1 -- workerd test tests/workers/config.capnp
       - run: npm run build
       - name: Pack release candidate
         run: npm pack --ignore-scripts
