@@ -17,19 +17,19 @@ import { PremiumBondsClient } from "premium-bonds-client";
 
 // Obtain holderNumber securely in your application.
 const client = new PremiumBondsClient({ holderNumber });
-const result = await client.getCurrentDraw();
+const result = await client.getThisMonthsDraw();
 
-console.log(result.status, result.totalPrizeValuePence);
+console.log(result.status, result.totalPence);
 ```
 
 Each client is bound to one holder. Missing or blank holder numbers are rejected at construction.
 
-| Method                 | Check mode                   |
-| ---------------------- | ---------------------------- |
-| `getCurrentDraw()`     | `this_month`                 |
-| `getRecentHistory()`   | `last_six_month`             |
-| `getUnclaimedPrizes()` | `unclaimed_prize`            |
-| `check(mode)`          | Any of the three modes above |
+| Method                 | Checks            | Result                                                                    |
+| ---------------------- | ----------------- | ------------------------------------------------------------------------- |
+| `getPrizes()`          | All three         | Deduplicated prizes, `totalPence`, and `checks`                           |
+| `getThisMonthsDraw()`  | `this_month`      | Status, draw month, and prizes containing only bond number and pence      |
+| `getLastSixMonths()`   | `last_six_month`  | Status and prizes with their draw months                                  |
+| `getUnclaimedPrizes()` | `unclaimed_prize` | Prizes listed by NS&I as unclaimed, each with `isListedAsUnclaimed: true` |
 
 ### Options
 
@@ -45,15 +45,15 @@ Requests are serialized per client. A timeout rejects the caller immediately, bu
 
 ### Results and errors
 
-Results contain `mode`, `holderNumber`, `status`, `prizes`, `totalPrizeValue`, `totalPrizeValuePence`, `retrievedAt`, and `raw`. A valid `no_win` response has no prizes and a zero total.
+Each single lookup returns `prizes`, `totalPence`, and an ISO `retrievedAt` timestamp. The draw and history methods also return a `status` matching the exported `WIN` or `NO_WIN` constant. A no-win placeholder becomes an empty array. Amounts are integer pence and bond numbers are strings. Recognized dates produce a `YYYY-MM` draw month. An unknown month is `null`. The draw method places the month at the top level. Prizes are ordered by newest month, highest amount, then bond number, with unknown months last.
 
-Each prize contains `bondNumber`, `amount`, `amountPence`, `drawDate`, `drawMonth`, `deduplicationKey`, and `raw`. Monetary calculations use integer pence; pound values are conveniences. Valid ISO dates populate `drawDate`. Recognized English month labels and ISO year-month values populate `drawMonth` without inventing a day. Unrecognized dates retain their raw value.
+`getPrizes()` fetches all three periods through the same request queue. Its `checks.thisMonth`, `checks.lastSixMonths`, and `checks.unclaimed` each carry a status and retrieval time on success. A failed check carries `status: "ERROR"` and an error code, plus the HTTP status when available. Successful checks still contribute to the total. If all three checks fail, the client throws an `AggregateError` containing their errors in lookup order.
 
-Duplicate normalized records collapse by date (or month/raw date), bond number, and amount. Distinct bonds or amounts remain separate. Identical legitimate prizes cannot be distinguished without an upstream identifier; original records remain in `raw`.
+Merged prizes include `isThisMonthsDraw` and `isListedAsUnclaimed`. Each indicates membership in its lookup and becomes `null` when the lookup failed or a match is ambiguous. NS&I lists prizes that have gone unclaimed for 18 months. Absence from that list does not establish payment. The merge groups matching bonds and amounts by draw. A month-only record can match a full date when the day is unambiguous. Records without recognizable months stay separate across sources.
+
+Pass `{ includeRaw: true }` to any method to include the original parsed response (including holder number and upstream status). Single lookups put it in `raw`; merged results place it in each successful check. Raw responses and bond numbers contain personal financial information.
 
 `PremiumBondsError.code` is one of `validation`, `invalid_holder`, `http`, `network`, or `timeout`. HTTP errors also expose `httpStatus`. Unexpected or contradictory responses raise errors rather than returning a false no-win result.
-
-Results and raw responses contain personal financial information. Select the fields your application needs and avoid logging holder numbers, bond numbers, or raw responses.
 
 ## Limitations
 

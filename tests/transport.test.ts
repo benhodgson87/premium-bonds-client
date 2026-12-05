@@ -39,9 +39,9 @@ it("uses native fetch against a local mock HTTP endpoint", async () => {
     const result = await new PremiumBondsClient({
       holderNumber: "synthetic",
       endpoint: `http://127.0.0.1:${address.port}/check`,
-    }).getCurrentDraw();
+    }).getThisMonthsDraw();
 
-    expect(result.status).toBe("no_win");
+    expect(result.status).toBe("NO_WIN");
     expect(contentType).toBe("application/x-www-form-urlencoded");
     expect(new URLSearchParams(body).get("field_premium_bond_period")).toBe("this_month");
   } finally {

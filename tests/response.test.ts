@@ -13,12 +13,10 @@ describe("normalization (provisional synthetic winning schema)", () => {
     const result = normalizeResponse(winning(), "this_month", holder);
 
     expect(result.prizes[0]).toMatchObject({
-      amount: 1000.5,
       amountPence: 100050,
       drawDate: "2026-10-01",
-      raw: prize,
     });
-    expect(result.totalPrizeValue).toBe(1000.5);
+    expect(result.totalPence).toBe(100050);
   });
 
   it("deduplicates exact records and preserves distinct prizes in the same draw", () => {
@@ -31,7 +29,7 @@ describe("normalization (provisional synthetic winning schema)", () => {
     );
 
     expect(result.prizes).toHaveLength(3);
-    expect(result.totalPrizeValuePence).toBe(107550);
+    expect(result.totalPence).toBe(107550);
     expect(new Set(result.prizes.map((p) => p.deduplicationKey)).size).toBe(3);
   });
 
@@ -44,7 +42,7 @@ describe("normalization (provisional synthetic winning schema)", () => {
 
     expect(result.prizes[0]?.drawDate).toBeNull();
     expect(result.prizes[0]?.drawMonth).toBe("2026-10");
-    expect(result.prizes[0]?.raw.date).toBe("October 2026");
+    expect(result.raw.history[0]?.date).toBe("October 2026");
   });
 
   it.each([

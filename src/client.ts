@@ -1,6 +1,16 @@
+import { combineChecks, summary, datedPrize } from "./results.js";
 import { PremiumBondsError, invalid } from "./errors.js";
-import { normalizeResponse } from "./response.js";
-import { checkModes, type CheckMode, type ClientOptions, type Result } from "./types.js";
+import { normalizeResponse, type ParsedResult } from "./response.js";
+import {
+  checkModes,
+  type CheckMode,
+  type ClientOptions,
+  type LookupOptions,
+  type ThisMonthsDrawResult,
+  type LastSixMonthsResult,
+  type UnclaimedPrizesResult,
+  type PrizesResult,
+} from "./types.js";
 
 export const DEFAULT_ENDPOINT = "https://www.nsandi.com/premium-bonds-have-i-won-ajax";
 
@@ -50,25 +60,41 @@ export class PremiumBondsClient {
     }
   }
 
-  getCurrentDraw(): Promise<Result> {
-    return this.check("this_month");
+  async getThisMonthsDraw(options: LookupOptions = {}): Promise<ThisMonthsDrawResult> {
+    const result = await this.check("this_month");
+    return {
+      ...summary(result, options),
+      drawMonth: result.prizes[0]?.drawMonth ?? null,
+      prizes: result.prizes.map(({ bondNumber, amountPence }) => ({ bondNumber, amountPence })),
+      totalPence: result.totalPence,
+    };
   }
 
-  getRecentHistory(): Promise<Result> {
-    return this.check("last_six_month");
+  async getLastSixMonths(options: LookupOptions = {}): Promise<LastSixMonthsResult> {
+    const result = await this.check("last_six_month");
+    return {
+      ...summary(result, options),
+      prizes: result.prizes.map(datedPrize),
+      totalPence: result.totalPence,
+    };
   }
 
-  getUnclaimedPrizes(): Promise<Result> {
-    return this.check("unclaimed_prize");
+  async getUnclaimedPrizes(options: LookupOptions = {}): Promise<UnclaimedPrizesResult> {
+    const result = await this.check("unclaimed_prize");
+    return {
+      retrievedAt: result.retrievedAt,
+      ...(options.includeRaw && { raw: result.raw }),
+      prizes: result.prizes.map((p) => ({ ...datedPrize(p), isListedAsUnclaimed: true })),
+      totalPence: result.totalPence,
+    };
   }
 
-  check(mode: CheckMode): Promise<Result> {
-    if (!checkModes.includes(mode)) {
-      return Promise.reject(
-        new TypeError(`Invalid check mode. Must be one of ${checkModes.join(", ")}`),
-      );
-    }
+  async getPrizes(options: LookupOptions = {}): Promise<PrizesResult> {
+    const checks = await Promise.allSettled(checkModes.map((mode) => this.check(mode)));
+    return combineChecks(checks, options);
+  }
 
+  private check(mode: CheckMode): Promise<ParsedResult> {
     const scheduled = this.queue.then(async () => {
       const wait =
         this.lastStarted === undefined
@@ -94,7 +120,7 @@ export class PremiumBondsClient {
     return scheduled.then((request) => request.result);
   }
 
-  private request(mode: CheckMode): { result: Promise<Result>; settled: Promise<void> } {
+  private request(mode: CheckMode): { result: Promise<ParsedResult>; settled: Promise<void> } {
     const controller = new AbortController();
     let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
