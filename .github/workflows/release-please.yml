@@ -25,7 +25,7 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Wait for library bootstrap
@@ -34,14 +34,15 @@ jobs:
       - name: Generate bot token
         if: ${{ hashFiles('package.json') != '' }}
         id: app-token
-        uses: actions/create-github-app-token@v2
+        # v3.0.0 supports Node 24 with the existing numeric App ID.
+        uses: actions/create-github-app-token@v3.0.0
         with:
           app-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
       - name: Run Release Please
         if: ${{ hashFiles('package.json') != '' }}
         id: release
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@v5
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -55,11 +56,11 @@ jobs:
     environment: npm
     steps:
       - name: Checkout released version
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.publish_tag || needs.release-please.outputs.tag_name }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: npm
