@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PremiumBondsError, invalid } from "./errors.js";
-import type { CheckMode, Prize, Result } from "./types.js";
+import { WIN, NO_WIN, type CheckMode, type Prize, type PrizeStatus } from "./types.js";
 
 const historySchema = z
   .object({
@@ -23,6 +23,32 @@ const responseSchema = z
 export type RawPrize = z.infer<typeof historySchema>;
 
 export type RawResponse = z.infer<typeof responseSchema>;
+
+export interface ParsedPrize extends Prize {
+  deduplicationKey: string;
+  drawDate: string | null;
+}
+
+export interface ParsedResult {
+  prizes: ParsedPrize[];
+  status: PrizeStatus;
+  totalPence: number;
+  retrievedAt: string;
+  raw: RawResponse;
+}
+
+export function sumPrizePence(prizes: readonly Prize[]): number {
+  const total = prizes.reduce((sum, prize) => sum + prize.amountPence, 0);
+  return Number.isSafeInteger(total) ? total : invalid("Total prize value exceeds safe precision");
+}
+
+export function comparePrizes(left: Prize, right: Prize): number {
+  return (
+    (right.drawMonth ?? "").localeCompare(left.drawMonth ?? "") ||
+    right.amountPence - left.amountPence ||
+    left.bondNumber.localeCompare(right.bondNumber)
+  );
+}
 
 /** Pounds converted to integer pence; no floating point summation or permissive parseFloat. */
 export function parsePrizeAmount(value: string): number {
@@ -105,7 +131,7 @@ export function normalizeResponse(
   mode: CheckMode,
   holderNumber: string,
   retrievedAt = new Date().toISOString(),
-): Result {
+): ParsedResult {
   const parsed = responseSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -126,7 +152,7 @@ export function normalizeResponse(
     return invalid("No-win response contains unexpected history records");
   }
 
-  const prizes: Prize[] = [];
+  const prizes: ParsedPrize[] = [];
   const seen = new Set<string>();
 
   for (const entry of raw.history) {
@@ -161,10 +187,8 @@ export function normalizeResponse(
     prizes.push({
       bondNumber: entry.bond_number,
       amountPence,
-      amount: amountPence / 100,
       drawDate,
       drawMonth,
-      raw: entry,
       deduplicationKey,
     });
   }
@@ -173,19 +197,17 @@ export function normalizeResponse(
     return invalid("Winning response contains no usable prizes");
   }
 
-  const totalPrizeValuePence = prizes.reduce((sum, prize) => sum + prize.amountPence, 0);
-
-  if (!Number.isSafeInteger(totalPrizeValuePence)) {
-    return invalid("Total prize value exceeds safe precision");
+  if (
+    mode === "this_month" &&
+    new Set(prizes.map((prize) => prize.drawMonth).filter(Boolean)).size > 1
+  ) {
+    return invalid("This month's draw contains conflicting months");
   }
 
   return {
-    mode,
-    holderNumber,
-    status: raw.status,
-    prizes,
-    totalPrizeValue: totalPrizeValuePence / 100,
-    totalPrizeValuePence,
+    status: raw.status === "win" ? WIN : NO_WIN,
+    prizes: prizes.sort(comparePrizes),
+    totalPence: sumPrizePence(prizes),
     retrievedAt,
     raw,
   };

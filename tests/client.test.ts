@@ -8,7 +8,16 @@ afterEach(() => vi.useRealTimers());
 describe("requests", () => {
   it.each(checkModes)("sends %s and normalizes no-win", async (mode) => {
     const { client, fetcher } = setup();
-    const result = await client.check(mode);
+    const result =
+      await client[
+        (
+          {
+            this_month: "getThisMonthsDraw",
+            last_six_month: "getLastSixMonths",
+            unclaimed_prize: "getUnclaimedPrizes",
+          } as const
+        )[mode]
+      ]();
     const [url, request] = fetcher.mock.calls[0]!;
 
     expect(url).toBe("https://www.nsandi.com/premium-bonds-have-i-won-ajax");
@@ -17,11 +26,9 @@ describe("requests", () => {
       `field_premium_bond_number=${holder}&field_premium_bond_period=${mode}`,
     );
     expect(result).toMatchObject({
-      mode,
-      holderNumber: holder,
-      status: "no_win",
+      ...(mode !== "unclaimed_prize" && { status: "NO_WIN" }),
       prizes: [],
-      totalPrizeValue: 0,
+      totalPence: 0,
     });
     expect(Number.isFinite(Date.parse(result.retrievedAt))).toBe(true);
   });
@@ -32,7 +39,7 @@ describe("requests", () => {
       holderNumber: special,
     });
 
-    await client.getCurrentDraw();
+    await client.getThisMonthsDraw();
 
     expect(fetcher.mock.calls[0]![1]?.body?.toString()).toContain("A%26B+%2B%2F%3D");
   });
@@ -45,8 +52,8 @@ describe("requests", () => {
       minIntervalMs: 0,
     });
 
-    await client.getCurrentDraw();
-    await client.getRecentHistory();
+    await client.getThisMonthsDraw();
+    await client.getLastSixMonths();
     await client.getUnclaimedPrizes();
 
     expect(
@@ -56,22 +63,10 @@ describe("requests", () => {
     ).toEqual([...checkModes]);
   });
 
-  it("lists supported modes without fetching when the mode is invalid", async () => {
-    const { client, fetcher } = setup();
-    // JavaScript callers can supply values outside the TypeScript union.
-    // @ts-expect-error Intentionally invalid check mode.
-    const result = client.check("invalid");
-    await expect(result).rejects.toBeInstanceOf(TypeError);
-    await expect(result).rejects.toThrow(
-      "Invalid check mode. Must be one of this_month, last_six_month, unclaimed_prize",
-    );
-    expect(fetcher).not.toHaveBeenCalled();
-  });
-
   it("uses configurable endpoint", async () => {
     const { client, fetcher } = setup(json(), { endpoint: "https://example.com/check" });
 
-    await client.getCurrentDraw();
+    await client.getThisMonthsDraw();
 
     expect(fetcher.mock.calls[0]![0]).toBe("https://example.com/check");
   });
@@ -79,7 +74,7 @@ describe("requests", () => {
   it.each([403, 429, 500])("reports HTTP %s without retries", async (status) => {
     const { client, fetcher } = setup(new Response("blocked", { status }));
 
-    await expect(client.getCurrentDraw()).rejects.toMatchObject({
+    await expect(client.getThisMonthsDraw()).rejects.toMatchObject({
       code: "http",
       httpStatus: status,
     });
@@ -95,8 +90,8 @@ describe("requests", () => {
       minIntervalMs: 0,
     });
 
-    await expect(client.getCurrentDraw()).rejects.toMatchObject({ code: "network" });
-    await expect(client.getCurrentDraw()).rejects.not.toThrow(holder);
+    await expect(client.getThisMonthsDraw()).rejects.toMatchObject({ code: "network" });
+    await expect(client.getThisMonthsDraw()).rejects.not.toThrow(holder);
   });
 
   it("enforces timeout even when transport ignores abort", async () => {
@@ -104,7 +99,7 @@ describe("requests", () => {
 
     const fetcher = vi.fn<typeof fetch>().mockImplementation(() => new Promise(() => {}));
     const client = new PremiumBondsClient({ holderNumber: holder, fetch: fetcher, timeoutMs: 100 });
-    const assertion = expect(client.getCurrentDraw()).rejects.toMatchObject({
+    const assertion = expect(client.getThisMonthsDraw()).rejects.toMatchObject({
       code: "timeout",
     });
 
@@ -134,8 +129,8 @@ describe("requests", () => {
         timeoutMs: 100,
         minIntervalMs: 0,
       });
-      const first = expect(client.getCurrentDraw()).rejects.toMatchObject({ code: "timeout" });
-      const second = client.getRecentHistory();
+      const first = expect(client.getThisMonthsDraw()).rejects.toMatchObject({ code: "timeout" });
+      const second = client.getLastSixMonths();
 
       await vi.advanceTimersByTimeAsync(100);
       await first;
@@ -148,7 +143,7 @@ describe("requests", () => {
       } else {
         rejectTransport(new Error("Late transport failure"));
       }
-      await expect(second).resolves.toMatchObject({ status: "no_win" });
+      await expect(second).resolves.toMatchObject({ status: "NO_WIN" });
       expect(fetcher).toHaveBeenCalledTimes(2);
     },
   );
@@ -161,7 +156,7 @@ describe("requests", () => {
       new Response(stream, { headers: { "content-type": "application/json" } }),
       { timeoutMs: 50 },
     );
-    const assertion = expect(client.getCurrentDraw()).rejects.toMatchObject({
+    const assertion = expect(client.getThisMonthsDraw()).rejects.toMatchObject({
       code: "timeout",
     });
 
@@ -189,14 +184,14 @@ describe("requests", () => {
       timeoutMs: 100,
       minIntervalMs: 0,
     });
-    const first = expect(client.getCurrentDraw()).rejects.toMatchObject({ code: "timeout" });
-    const second = client.getRecentHistory();
+    const first = expect(client.getThisMonthsDraw()).rejects.toMatchObject({ code: "timeout" });
+    const second = client.getLastSixMonths();
     await vi.advanceTimersByTimeAsync(100);
     await first;
     await vi.advanceTimersByTimeAsync(1000);
     expect(fetcher).toHaveBeenCalledTimes(1);
     body.error(new Error("Late body failure"));
-    await expect(second).resolves.toMatchObject({ status: "no_win" });
+    await expect(second).resolves.toMatchObject({ status: "NO_WIN" });
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
@@ -207,26 +202,29 @@ describe("requests", () => {
     ]) {
       const { client, fetcher } = setup(response);
 
-      await expect(client.getCurrentDraw()).rejects.toMatchObject({ code: "validation" });
+      await expect(client.getThisMonthsDraw()).rejects.toMatchObject({ code: "validation" });
 
       expect(fetcher).toHaveBeenCalledTimes(1);
     }
   });
 
-  it("spaces concurrent requests conservatively", async () => {
+  it.each([
+    { options: {}, interval: 250 },
+    { options: { minIntervalMs: 5000 }, interval: 5000 },
+  ])("spaces request starts by $interval ms", async ({ options, interval }) => {
     vi.useFakeTimers();
 
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => json());
     const client = new PremiumBondsClient({
       holderNumber: holder,
       fetch: fetcher,
-      minIntervalMs: 5000,
+      ...options,
     });
-    const first = client.getCurrentDraw();
-    const second = client.getRecentHistory();
+    const first = client.getThisMonthsDraw();
+    const second = client.getLastSixMonths();
 
     await first;
-    await vi.advanceTimersByTimeAsync(4999);
+    await vi.advanceTimersByTimeAsync(interval - 1);
 
     expect(fetcher).toHaveBeenCalledTimes(1);
 
@@ -247,8 +245,8 @@ describe("requests", () => {
       minIntervalMs: 0,
     });
 
-    await expect(client.getCurrentDraw()).rejects.toBeInstanceOf(PremiumBondsError);
-    await expect(client.getRecentHistory()).resolves.toMatchObject({ status: "no_win" });
+    await expect(client.getThisMonthsDraw()).rejects.toBeInstanceOf(PremiumBondsError);
+    await expect(client.getLastSixMonths()).resolves.toMatchObject({ status: "NO_WIN" });
   });
 
   it("rejects invalid configuration and missing or blank holders", () => {
@@ -280,9 +278,9 @@ describe("requests", () => {
 
     options.holderNumber = "another-holder";
 
-    const result = await client.getCurrentDraw();
+    const result = await client.getThisMonthsDraw();
 
-    expect(result.holderNumber).toBe(holder);
+    expect(result).not.toHaveProperty("holderNumber");
     expect(
       (fetcher.mock.calls[0]![1]?.body as URLSearchParams | undefined)?.get(
         "field_premium_bond_number",
@@ -298,7 +296,7 @@ describe("requests", () => {
       }),
     );
 
-    await expect(client.getCurrentDraw()).rejects.toMatchObject({
+    await expect(client.getThisMonthsDraw()).rejects.toMatchObject({
       code: "invalid_holder",
       message: "NS&I rejected the holder number",
     });
@@ -314,11 +312,12 @@ describe("requests", () => {
     ];
     const { client } = setup(json(winning(entries)));
 
-    const result = await client.getCurrentDraw();
+    const result = await client.getThisMonthsDraw();
 
-    expect(result.totalPrizeValue).toBe(225);
-    expect(result.prizes).toHaveLength(3);
-    expect(result.prizes.every((p) => p.drawDate === null && p.drawMonth === "2026-10")).toBe(true);
-    expect(result.prizes.map((p) => p.raw)).toEqual(entries);
+    expect(result.totalPence).toBe(22500);
+    expect(result.drawMonth).toBe("2026-10");
+    expect(result.prizes).toEqual(
+      entries.map((p) => ({ bondNumber: p.bond_number, amountPence: Number(p.prize) * 100 })),
+    );
   });
 });
