@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/benhodgson87/premium-bonds-client/compare/v0.1.0...v0.1.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* Correct project description in packagefile ([3480ddd](https://github.com/benhodgson87/premium-bonds-client/commit/3480dddd3660b23d5e338243b4a9ee0502e3bc5d))
+* limit combined prize results to recent draws ([#7](https://github.com/benhodgson87/premium-bonds-client/issues/7)) ([70d89bc](https://github.com/benhodgson87/premium-bonds-client/commit/70d89bce5b7a94259233bc7ee222dc2419bc183d))
+
 ## 0.1.0 (2026-12-05)
 
 
