@@ -34,7 +34,11 @@ it("merges overlapping lookups, orders prizes and retains raw only by request", 
     },
   ]);
   expect(result.totalPence).toBe(200100);
-  expect(result.checks.unclaimed).toMatchObject({ status: WIN, raw: winning([old]) });
+  expect(result.checks).toMatchObject({
+    thisMonth: { status: "OK" },
+    lastSixMonths: { status: "OK" },
+    unclaimed: { status: "OK", raw: winning([old]) },
+  });
 });
 
 it("reports failures separately from verified absence", async () => {
@@ -47,7 +51,7 @@ it("reports failures separately from verified absence", async () => {
     status: "ERROR",
     error: { code: "http", httpStatus: 503 },
   });
-  expect(result.checks.unclaimed).toEqual({ status: NO_WIN, retrievedAt: expect.any(String) });
+  expect(result.checks.unclaimed).toEqual({ status: "OK", retrievedAt: expect.any(String) });
   expect(result.prizes[0]).toMatchObject({ isThisMonthsDraw: null, isListedAsUnclaimed: false });
 });
 

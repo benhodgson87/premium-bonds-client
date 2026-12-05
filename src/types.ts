@@ -33,7 +33,7 @@ export interface FailedCheck {
   error: { code: ErrorCode; httpStatus?: number };
 }
 
-export type Check = SuccessfulCheck | FailedCheck;
+export type Check = (Omit<SuccessfulCheck, "status"> & { status: "OK" }) | FailedCheck;
 export interface PrizesResult {
   prizes: MergedPrize[];
   totalPence: number;

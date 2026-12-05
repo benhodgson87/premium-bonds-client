@@ -142,15 +142,15 @@ Use this for one list across all three lookups, including older unclaimed prizes
   "totalPence": 10000,
   "checks": {
     "thisMonth": {
-      "status": "WIN",
+      "status": "OK",
       "retrievedAt": "2026-10-05T10:00:00.000Z"
     },
     "lastSixMonths": {
-      "status": "WIN",
+      "status": "OK",
       "retrievedAt": "2026-10-05T10:00:05.000Z"
     },
     "unclaimed": {
-      "status": "WIN",
+      "status": "OK",
       "retrievedAt": "2026-10-05T10:00:10.000Z"
     }
   }
@@ -163,6 +163,8 @@ Use this for one list across all three lookups, including older unclaimed prizes
 | `isListedAsUnclaimed` | The unclaimed lookup included this prize. |
 
 A flag is `false` for confirmed absence from that lookup and `null` when the lookup failed or the match is ambiguous. Matching uses bond number, amount, and draw date or month. Records with unknown months stay separate across sources.
+
+Each check reports `OK` when NS&I returns a valid response, even when it contains no prizes. Use the merged prize list and its flags to see what each lookup found.
 
 ### Partial results and errors
 

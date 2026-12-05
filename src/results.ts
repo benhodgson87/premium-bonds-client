@@ -66,7 +66,7 @@ interface Entry {
 
 function checkSummary(outcome: PromiseSettledResult<ParsedResult>, options: LookupOptions): Check {
   if (outcome.status === "fulfilled") {
-    return summary(outcome.value, options);
+    return { ...summary(outcome.value, options), status: "OK" };
   }
   const error: unknown = outcome.reason;
   if (!(error instanceof PremiumBondsError)) {
