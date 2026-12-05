@@ -29,7 +29,7 @@ import { PremiumBondsClient } from "premium-bonds-client";
 const client = new PremiumBondsClient({ holderNumber: "your-holder-number" });
 const result = await client.getThisMonthsDraw();
 
-console.log(result.status, result.totalPence);
+console.log(result.status, result.totalPence); // Example: WIN 2500
 ```
 
 Each client is bound to one holder. Missing or blank holder numbers are rejected at construction.
