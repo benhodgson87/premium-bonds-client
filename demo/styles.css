@@ -1,0 +1,117 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #172a28;
+  background: #f0f4f1;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 5vw, 3rem);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 5vw, 2.75rem);
+  letter-spacing: -0.04em;
+}
+
+p {
+  color: #425752;
+  line-height: 1.5;
+}
+
+form {
+  display: grid;
+  gap: 0.65rem;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  background: white;
+  border: 1px solid #cddad4;
+  border-radius: 0.8rem;
+}
+
+label {
+  font-weight: 650;
+}
+
+input,
+select,
+button {
+  font: inherit;
+}
+
+input[type="text"],
+select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.65rem;
+  border: 1px solid #7b9088;
+  border-radius: 0.35rem;
+  background: white;
+  color: inherit;
+}
+
+#source-note {
+  margin: 0 0 0.3rem;
+  font-size: 0.9rem;
+}
+
+.checkbox {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-block: 0.4rem;
+  font-weight: normal;
+}
+
+button {
+  justify-self: start;
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: #145546;
+  color: white;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+:focus-visible {
+  outline: 3px solid #237fbd;
+  outline-offset: 2px;
+}
+
+.response-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.response-heading h2,
+.response-heading p {
+  margin-block: 0.5rem;
+}
+
+pre {
+  min-height: 5rem;
+  max-height: 32rem;
+  overflow: auto;
+  padding: 1rem;
+  margin: 0;
+  border-radius: 0.65rem;
+  background: #172a28;
+  color: #dcf9e9;
+  line-height: 1.5;
+}

@@ -47,7 +47,7 @@ export class PremiumBondsClient {
 
     this.validateRequestTiming();
 
-    this.fetcher = options.fetch ?? globalThis.fetch;
+    this.fetcher = options.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
   async getThisMonthsDraw(options: LookupOptions = {}): Promise<ThisMonthsDrawResult> {

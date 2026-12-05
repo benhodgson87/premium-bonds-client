@@ -33,6 +33,8 @@
     "build": "node scripts/clean.mjs && tsc",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json",
     "test": "vitest run",
+    "demo:build": "node demo/build.mjs",
+    "demo": "npm run build && node demo/build.mjs --local && node demo/server.mjs",
     "smoke": "npm run build && node scripts/smoke.mjs",
     "lint": "oxlint --deny-warnings src tests scripts",
     "lint:fix": "oxlint --fix --deny-warnings src tests scripts",
@@ -45,6 +47,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "esbuild": "0.28.2",
     "oxfmt": "^0.72.0",
     "oxlint": "^1.87.0",
     "typescript": "^5.9.0",

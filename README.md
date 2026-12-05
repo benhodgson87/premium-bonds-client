@@ -34,6 +34,8 @@ console.log(result.status, result.totalPence); // Example: WIN 2500
 
 Each client is bound to one holder. Missing or blank holder numbers are rejected at construction.
 
+Try the [browser demo](demo/README.md) to run the methods interactively and inspect their JSON.
+
 ## Lookup responses
 
 The examples use fictional prizes for one holder. All methods return promises. `amountPence` and `totalPence` are integer pence (£25 = 2500). `drawMonth` is the prize month (`YYYY-MM`, or `null` if unknown). `retrievedAt` is the UTC time the client read the response.

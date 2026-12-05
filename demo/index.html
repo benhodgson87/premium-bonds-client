@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Premium Bonds client demo</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Premium Bonds client demo</h1>
+        <p>Choose a lookup and inspect the JSON returned by the client.</p>
+      </header>
+
+      <form id="lookup">
+        <label for="mode">Data source</label>
+        <select id="mode">
+          <option value="sample">Sample data</option>
+          <option value="live" disabled>Live NS&amp;I lookup</option>
+        </select>
+        <p id="source-note">Sample data uses fictional prizes and makes no network requests.</p>
+
+        <label for="holder">NS&amp;I holder number</label>
+        <input
+          id="holder"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          maxlength="32"
+          required
+          value="DEMO"
+        />
+
+        <label for="method">Client method</label>
+        <select id="method">
+          <option value="getPrizes">All prizes · getPrizes()</option>
+          <option value="getThisMonthsDraw">This month’s draw · getThisMonthsDraw()</option>
+          <option value="getLastSixMonths">Last six months · getLastSixMonths()</option>
+          <option value="getUnclaimedPrizes">Unclaimed prizes · getUnclaimedPrizes()</option>
+        </select>
+
+        <label class="checkbox"
+          ><input id="raw" type="checkbox" /> Include raw NS&amp;I response</label
+        >
+        <button id="run" type="submit">Run lookup</button>
+      </form>
+
+      <section aria-labelledby="response-title">
+        <div class="response-heading">
+          <h2 id="response-title">JSON response</h2>
+          <p id="status" role="status">Ready</p>
+        </div>
+        <pre tabindex="0"><code id="response">Run a lookup to see its response.</code></pre>
+      </section>
+    </main>
+  </body>
+</html>
