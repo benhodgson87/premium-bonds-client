@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { NO_WIN, WIN, PremiumBondsClient } from "../src/index.js";
+import { PremiumBondsClient, NO_WIN, WIN } from "../src/index.js";
 import { base, holder, json, prize, winning } from "./fixtures.js";
 
 function clientFor(...responses: Response[]) {
@@ -11,11 +11,11 @@ function clientFor(...responses: Response[]) {
 }
 
 it("merges overlapping lookups, orders prizes and retains raw only by request", async () => {
-  const old = { ...prize, date: "January 2020" };
+  const olderPrize = { ...prize, date: "January 2020" };
   const result = await clientFor(
     json(winning()),
     json(winning([{ ...prize, date: "October 2026" }])),
-    json(winning([old])),
+    json(winning([olderPrize])),
   ).getPrizes({ includeRaw: true });
   expect(result.prizes).toEqual([
     {
@@ -37,7 +37,7 @@ it("merges overlapping lookups, orders prizes and retains raw only by request", 
   expect(result.checks).toMatchObject({
     thisMonth: { status: "OK" },
     lastSixMonths: { status: "OK" },
-    unclaimed: { status: "OK", raw: winning([old]) },
+    unclaimed: { status: "OK", raw: winning([olderPrize]) },
   });
 });
 
@@ -64,15 +64,17 @@ it("throws when every lookup fails", async () => {
 it("does not merge undated prizes across sources or assume ambiguous membership", async () => {
   const undated = winning([{ ...prize, date: "unknown" }]);
   const result = await clientFor(json(undated), json(), json(undated)).getPrizes();
-  expect(result.prizes.map((p) => [p.isThisMonthsDraw, p.isListedAsUnclaimed])).toEqual([
-    [true, null],
-    [null, true],
-  ]);
+  expect(result.prizes.map((prize) => [prize.isThisMonthsDraw, prize.isListedAsUnclaimed])).toEqual(
+    [
+      [true, null],
+      [null, true],
+    ],
+  );
 });
 
 it("exposes the compact single-lookup shapes", async () => {
-  const c = clientFor(json(), json(winning()), json(winning()));
-  expect(await c.getThisMonthsDraw()).toEqual({
+  const client = clientFor(json(), json(winning()), json(winning()));
+  expect(await client.getThisMonthsDraw()).toEqual({
     status: NO_WIN,
     drawMonth: null,
     prizes: [],
@@ -80,13 +82,13 @@ it("exposes the compact single-lookup shapes", async () => {
     retrievedAt: expect.any(String),
   });
   const normalized = { bondNumber: prize.bond_number, amountPence: 100050, drawMonth: "2026-10" };
-  expect(await c.getLastSixMonths()).toEqual({
+  expect(await client.getLastSixMonths()).toEqual({
     status: WIN,
     prizes: [normalized],
     totalPence: 100050,
     retrievedAt: expect.any(String),
   });
-  expect(await c.getUnclaimedPrizes({ includeRaw: true })).toEqual({
+  expect(await client.getUnclaimedPrizes({ includeRaw: true })).toEqual({
     prizes: [{ ...normalized, isListedAsUnclaimed: true }],
     totalPence: 100050,
     retrievedAt: expect.any(String),

@@ -1,9 +1,11 @@
-import type { RawResponse } from "./response.js";
 import type { ErrorCode } from "./errors.js";
+import type { RawResponse } from "./response.js";
 
 export const WIN = "WIN";
 export const NO_WIN = "NO_WIN";
+
 export type PrizeStatus = typeof WIN | typeof NO_WIN;
+
 export interface LookupOptions {
   includeRaw?: boolean;
 }
@@ -34,6 +36,7 @@ export interface FailedCheck {
 }
 
 export type Check = (Omit<SuccessfulCheck, "status"> & { status: "OK" }) | FailedCheck;
+
 export interface PrizesResult {
   prizes: MergedPrize[];
   totalPence: number;

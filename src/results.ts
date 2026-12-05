@@ -1,23 +1,21 @@
 import { PremiumBondsError } from "./errors.js";
-import { comparePrizes, totalPence, type ParsedPrize, type ParsedResult } from "./response.js";
+import { comparePrizes, sumPrizePence, type ParsedPrize, type ParsedResult } from "./response.js";
 import type {
   Check,
+  LastSixMonthsResult,
   LookupOptions,
   Prize,
   PrizesResult,
-  SuccessfulCheck,
   ThisMonthsDrawResult,
-  LastSixMonthsResult,
   UnclaimedPrizesResult,
 } from "./types.js";
 
-function datedPrize({ bondNumber, amountPence, drawMonth }: Prize): Prize {
+function formatDatedPrize({ bondNumber, amountPence, drawMonth }: Prize): Prize {
   return { bondNumber, amountPence, drawMonth };
 }
 
-function summary(result: ParsedResult, options: LookupOptions): SuccessfulCheck {
+function responseDetails(result: ParsedResult, options: LookupOptions) {
   return {
-    status: result.status,
     retrievedAt: result.retrievedAt,
     ...(options.includeRaw && { raw: result.raw }),
   };
@@ -28,7 +26,8 @@ export function formatThisMonthsDraw(
   options: LookupOptions,
 ): ThisMonthsDrawResult {
   return {
-    ...summary(result, options),
+    status: result.status,
+    ...responseDetails(result, options),
     drawMonth: result.prizes[0]?.drawMonth ?? null,
     prizes: result.prizes.map(({ bondNumber, amountPence }) => ({ bondNumber, amountPence })),
     totalPence: result.totalPence,
@@ -40,8 +39,9 @@ export function formatLastSixMonths(
   options: LookupOptions,
 ): LastSixMonthsResult {
   return {
-    ...summary(result, options),
-    prizes: result.prizes.map(datedPrize),
+    status: result.status,
+    ...responseDetails(result, options),
+    prizes: result.prizes.map(formatDatedPrize),
     totalPence: result.totalPence,
   };
 }
@@ -51,27 +51,35 @@ export function formatUnclaimedPrizes(
   options: LookupOptions,
 ): UnclaimedPrizesResult {
   return {
-    retrievedAt: result.retrievedAt,
-    ...(options.includeRaw && { raw: result.raw }),
-    prizes: result.prizes.map((p) => ({ ...datedPrize(p), isListedAsUnclaimed: true })),
+    ...responseDetails(result, options),
+    prizes: result.prizes.map((prize) => ({
+      ...formatDatedPrize(prize),
+      isListedAsUnclaimed: true,
+    })),
     totalPence: result.totalPence,
   };
 }
 
-type Source = keyof PrizesResult["checks"];
-interface Entry {
-  source: Source;
+type LookupSource = keyof PrizesResult["checks"];
+
+interface LookupPrize {
+  source: LookupSource;
   prize: ParsedPrize;
 }
 
-function checkSummary(outcome: PromiseSettledResult<ParsedResult>, options: LookupOptions): Check {
+function formatCheckOutcome(
+  outcome: PromiseSettledResult<ParsedResult>,
+  options: LookupOptions,
+): Check {
   if (outcome.status === "fulfilled") {
-    return { ...summary(outcome.value, options), status: "OK" };
+    return { status: "OK", ...responseDetails(outcome.value, options) };
   }
+
   const error: unknown = outcome.reason;
   if (!(error instanceof PremiumBondsError)) {
     throw error;
   }
+
   return {
     status: "ERROR",
     error: {
@@ -82,62 +90,74 @@ function checkSummary(outcome: PromiseSettledResult<ParsedResult>, options: Look
 }
 
 export function formatPrizes(
-  outcomes: PromiseSettledResult<ParsedResult>[],
+  outcomes: [
+    thisMonth: PromiseSettledResult<ParsedResult>,
+    lastSixMonths: PromiseSettledResult<ParsedResult>,
+    unclaimed: PromiseSettledResult<ParsedResult>,
+  ],
   options: LookupOptions,
 ): PrizesResult {
-  if (outcomes.every((check) => check.status === "rejected")) {
+  const failures = outcomes.filter((outcome) => outcome.status === "rejected");
+  if (failures.length === outcomes.length) {
     throw new AggregateError(
-      outcomes.map((check) => check.reason),
+      failures.map((failure) => failure.reason),
       "All NS&I lookups failed",
     );
   }
 
-  const sources = ["thisMonth", "lastSixMonths", "unclaimed"] as const;
+  const [thisMonth, lastSixMonths, unclaimed] = outcomes;
   const checks = {
-    thisMonth: checkSummary(outcomes[0]!, options),
-    lastSixMonths: checkSummary(outcomes[1]!, options),
-    unclaimed: checkSummary(outcomes[2]!, options),
+    thisMonth: formatCheckOutcome(thisMonth, options),
+    lastSixMonths: formatCheckOutcome(lastSixMonths, options),
+    unclaimed: formatCheckOutcome(unclaimed, options),
   };
-  // Resolve date precision only among records for the same bond and amount.
-  const groups = new Map<string, Entry[]>();
-  for (const [index, outcome] of outcomes.entries()) {
+  const lookups = [
+    ["thisMonth", thisMonth],
+    ["lastSixMonths", lastSixMonths],
+    ["unclaimed", unclaimed],
+  ] as const;
+
+  // Match draws only among records for the same bond and amount.
+  const prizesByBondAndAmount = new Map<string, LookupPrize[]>();
+  for (const [source, outcome] of lookups) {
     if (outcome.status !== "fulfilled") {
       continue;
     }
+
     for (const prize of outcome.value.prizes) {
-      const key = JSON.stringify([prize.bondNumber, prize.amountPence]);
-      const entries = groups.get(key) ?? [];
-      entries.push({ source: sources[index]!, prize });
-      groups.set(key, entries);
+      const bondAndAmount = JSON.stringify([prize.bondNumber, prize.amountPence]);
+      const entries = prizesByBondAndAmount.get(bondAndAmount) ?? [];
+      entries.push({ source, prize });
+      prizesByBondAndAmount.set(bondAndAmount, entries);
     }
   }
 
   const prizes: PrizesResult["prizes"] = [];
-  for (const entries of groups.values()) {
-    const draws = new Map<string, Entry[]>();
+  for (const entries of prizesByBondAndAmount.values()) {
+    const prizesByDraw = new Map<string, LookupPrize[]>();
     for (const entry of entries) {
       const { source, prize } = entry;
-      let key = prize.drawDate ?? prize.drawMonth;
-      if (!key) {
-        key = JSON.stringify([source, prize.deduplicationKey]);
+      let drawKey = prize.drawDate ?? prize.drawMonth;
+      if (!drawKey) {
+        drawKey = JSON.stringify([source, prize.deduplicationKey]);
       } else if (!prize.drawDate) {
         const days = new Set(
-          entries
-            .filter((e) => e.prize.drawMonth === key && e.prize.drawDate)
-            .map((e) => e.prize.drawDate!),
+          entries.flatMap(({ prize: candidate }) =>
+            candidate.drawMonth === drawKey && candidate.drawDate ? [candidate.drawDate] : [],
+          ),
         );
         if (days.size === 1) {
-          key = [...days][0]!;
+          drawKey = [...days][0]!;
         }
       }
-      const matches = draws.get(key) ?? [];
+      const matches = prizesByDraw.get(drawKey) ?? [];
       matches.push(entry);
-      draws.set(key, matches);
+      prizesByDraw.set(drawKey, matches);
     }
 
-    for (const matches of draws.values()) {
+    for (const matches of prizesByDraw.values()) {
       const prize = matches[0]!.prize;
-      const membership = (source: Source): boolean | null => {
+      const lookupMembership = (source: LookupSource): boolean | null => {
         if (matches.some((entry) => entry.source === source)) {
           return true;
         }
@@ -145,20 +165,22 @@ export function formatPrizes(
           return null;
         }
         const ambiguous = entries.some(
-          (e) =>
-            e.source === source &&
+          ({ source: candidateSource, prize: candidate }) =>
+            candidateSource === source &&
             (!prize.drawMonth ||
-              !e.prize.drawMonth ||
-              (prize.drawMonth === e.prize.drawMonth && (!prize.drawDate || !e.prize.drawDate))),
+              !candidate.drawMonth ||
+              (prize.drawMonth === candidate.drawMonth &&
+                (!prize.drawDate || !candidate.drawDate))),
         );
         return ambiguous ? null : false;
       };
       prizes.push({
-        ...datedPrize(prize),
-        isThisMonthsDraw: membership("thisMonth"),
-        isListedAsUnclaimed: membership("unclaimed"),
+        ...formatDatedPrize(prize),
+        isThisMonthsDraw: lookupMembership("thisMonth"),
+        isListedAsUnclaimed: lookupMembership("unclaimed"),
       });
     }
   }
-  return { prizes: prizes.sort(comparePrizes), totalPence: totalPence(prizes), checks };
+
+  return { prizes: prizes.sort(comparePrizes), totalPence: sumPrizePence(prizes), checks };
 }

@@ -1,13 +1,12 @@
+import { PremiumBondsError, invalid } from "./errors.js";
+import { normalizeResponse, type ParsedResult } from "./response.js";
 import {
   formatPrizes,
   formatThisMonthsDraw,
   formatLastSixMonths,
   formatUnclaimedPrizes,
 } from "./results.js";
-import { PremiumBondsError, invalid } from "./errors.js";
-import { normalizeResponse, type ParsedResult } from "./response.js";
 import {
-  checkModes,
   type CheckMode,
   type ClientOptions,
   type LookupOptions,
@@ -51,20 +50,6 @@ export class PremiumBondsClient {
     this.fetcher = options.fetch ?? globalThis.fetch;
   }
 
-  private validateRequestTiming(): void {
-    if (!Number.isFinite(this.timeoutMs) || this.timeoutMs <= 0 || this.timeoutMs > 2_147_483_647) {
-      throw new TypeError("Invalid timeoutMs");
-    }
-
-    if (
-      !Number.isFinite(this.minIntervalMs) ||
-      this.minIntervalMs < 0 ||
-      this.minIntervalMs > 2_147_483_647
-    ) {
-      throw new TypeError("Invalid minIntervalMs");
-    }
-  }
-
   async getThisMonthsDraw(options: LookupOptions = {}): Promise<ThisMonthsDrawResult> {
     const result = await this.check("this_month");
     return formatThisMonthsDraw(result, options);
@@ -81,8 +66,26 @@ export class PremiumBondsClient {
   }
 
   async getPrizes(options: LookupOptions = {}): Promise<PrizesResult> {
-    const checks = await Promise.allSettled(checkModes.map((mode) => this.check(mode)));
+    const checks = await Promise.allSettled([
+      this.check("this_month"),
+      this.check("last_six_month"),
+      this.check("unclaimed_prize"),
+    ]);
     return formatPrizes(checks, options);
+  }
+
+  private validateRequestTiming(): void {
+    if (!Number.isFinite(this.timeoutMs) || this.timeoutMs <= 0 || this.timeoutMs > 2_147_483_647) {
+      throw new TypeError("Invalid timeoutMs");
+    }
+
+    if (
+      !Number.isFinite(this.minIntervalMs) ||
+      this.minIntervalMs < 0 ||
+      this.minIntervalMs > 2_147_483_647
+    ) {
+      throw new TypeError("Invalid minIntervalMs");
+    }
   }
 
   private check(mode: CheckMode): Promise<ParsedResult> {

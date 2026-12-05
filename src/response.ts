@@ -37,16 +37,16 @@ export interface ParsedResult {
   raw: RawResponse;
 }
 
-export function totalPence(prizes: readonly Prize[]): number {
+export function sumPrizePence(prizes: readonly Prize[]): number {
   const total = prizes.reduce((sum, prize) => sum + prize.amountPence, 0);
   return Number.isSafeInteger(total) ? total : invalid("Total prize value exceeds safe precision");
 }
 
-export function comparePrizes(a: Prize, b: Prize): number {
+export function comparePrizes(left: Prize, right: Prize): number {
   return (
-    (b.drawMonth ?? "").localeCompare(a.drawMonth ?? "") ||
-    b.amountPence - a.amountPence ||
-    a.bondNumber.localeCompare(b.bondNumber)
+    (right.drawMonth ?? "").localeCompare(left.drawMonth ?? "") ||
+    right.amountPence - left.amountPence ||
+    left.bondNumber.localeCompare(right.bondNumber)
   );
 }
 
@@ -197,13 +197,17 @@ export function normalizeResponse(
     return invalid("Winning response contains no usable prizes");
   }
 
-  if (mode === "this_month" && new Set(prizes.map((p) => p.drawMonth).filter(Boolean)).size > 1) {
+  if (
+    mode === "this_month" &&
+    new Set(prizes.map((prize) => prize.drawMonth).filter(Boolean)).size > 1
+  ) {
     return invalid("This month's draw contains conflicting months");
   }
+
   return {
     status: raw.status === "win" ? WIN : NO_WIN,
     prizes: prizes.sort(comparePrizes),
-    totalPence: totalPence(prizes),
+    totalPence: sumPrizePence(prizes),
     retrievedAt,
     raw,
   };
