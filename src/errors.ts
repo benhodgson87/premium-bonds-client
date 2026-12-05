@@ -1,4 +1,10 @@
-export type ErrorCode = "validation" | "invalid_holder" | "http" | "network" | "timeout";
+export type ErrorCode =
+  | "validation"
+  | "invalid_holder"
+  | "http"
+  | "network"
+  | "redirect"
+  | "timeout";
 
 export class PremiumBondsError extends Error {
   constructor(

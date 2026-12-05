@@ -18,6 +18,8 @@ import {
 
 export const DEFAULT_ENDPOINT = "https://www.nsandi.com/premium-bonds-have-i-won-ajax";
 
+const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+
 export class PremiumBondsClient {
   private readonly holderNumber: string;
   private readonly endpoint: string;
@@ -137,8 +139,17 @@ export class PremiumBondsClient {
         }),
         signal: controller.signal,
         credentials: "omit",
-        redirect: "error",
+        redirect: "manual",
       });
+
+      // Browsers may hide the status and destination of a manual redirect.
+      if (response.type === "opaqueredirect" || redirectStatuses.has(response.status)) {
+        throw new PremiumBondsError(
+          "redirect",
+          "NS&I returned an unexpected redirect",
+          response.status || undefined,
+        );
+      }
 
       if (!response.ok) {
         throw new PremiumBondsError(
