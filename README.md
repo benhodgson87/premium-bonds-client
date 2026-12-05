@@ -1,6 +1,6 @@
 # Premium Bonds client
 
-A TypeScript client for the **unofficial, unsupported** NS&I Premium Bonds prize-checker endpoint. Requires Node.js 22+ and uses ES modules.
+A TypeScript client that calls the same endpoint as the [NS&I Premium Bonds prize checker](https://www.nsandi.com/prize-checker). Requires Node.js 22+ and uses ES modules.
 
 ## Installation
 
@@ -43,9 +43,79 @@ Each client is bound to one holder. Missing or blank holder numbers are rejected
 
 Requests are serialized per client. A timeout rejects the caller immediately, but subsequent requests wait until the underlying transport and response-body read settle. An injected transport that ignores cancellation and never settles will keep later requests queued; queue waiting is excluded from `timeoutMs`. Separate clients and processes do not share a rate limiter. There are no automatic retries, cookie persistence, or redirects.
 
-### Results and errors
+### Response shapes
 
-Each single lookup returns `prizes`, `totalPence`, and an ISO `retrievedAt` timestamp. The draw and history methods also return a `status` matching the exported `WIN` or `NO_WIN` constant. A no-win placeholder becomes an empty array. Amounts are integer pence and bond numbers are strings. Recognized dates produce a `YYYY-MM` draw month. An unknown month is `null`. The draw method places the month at the top level. Prizes are ordered by newest month, highest amount, then bond number, with unknown months last.
+Each method returns a promise. The package exports its TypeScript result types, and the examples below show the JSON a JavaScript caller receives. All examples use fictional data. Amounts are integer pence, bond numbers are strings, and timestamps are ISO 8601 UTC. A draw month is `YYYY-MM` or `null` when unknown.
+
+#### `getThisMonthsDraw()` → `ThisMonthsDrawResult`
+
+The month applies to every prize. A no-win result has status `NO_WIN`, an empty prize list, and a zero total.
+
+```json
+{
+  "status": "WIN",
+  "drawMonth": "2026-10",
+  "prizes": [{ "bondNumber": "EXAMPLE-A", "amountPence": 2500 }],
+  "totalPence": 2500,
+  "retrievedAt": "2026-10-05T10:00:00.000Z"
+}
+```
+
+#### `getLastSixMonths()` → `LastSixMonthsResult`
+
+Each history item carries its own draw month. Both draw and history statuses can be compared with the exported `WIN` and `NO_WIN` constants.
+
+```json
+{
+  "status": "WIN",
+  "prizes": [{ "bondNumber": "EXAMPLE-B", "amountPence": 5000, "drawMonth": "2026-09" }],
+  "totalPence": 5000,
+  "retrievedAt": "2026-10-05T10:00:05.000Z"
+}
+```
+
+#### `getUnclaimedPrizes()` → `UnclaimedPrizesResult`
+
+Each listed prize has `bondNumber`, `amountPence`, `drawMonth`, and `isListedAsUnclaimed: true`. An empty lookup returns:
+
+```json
+{
+  "prizes": [],
+  "totalPence": 0,
+  "retrievedAt": "2026-10-05T10:00:10.000Z"
+}
+```
+
+#### `getPrizes()` → `PrizesResult`
+
+Prizes are sorted by newest month, highest amount, then bond number, with unknown months last. This example shows a partial result. The unclaimed lookup timed out, so its membership flags are `null` and the total covers the two successful lookups.
+
+```json
+{
+  "prizes": [
+    {
+      "bondNumber": "EXAMPLE-A",
+      "amountPence": 2500,
+      "drawMonth": "2026-10",
+      "isThisMonthsDraw": true,
+      "isListedAsUnclaimed": null
+    },
+    {
+      "bondNumber": "EXAMPLE-B",
+      "amountPence": 5000,
+      "drawMonth": "2026-09",
+      "isThisMonthsDraw": false,
+      "isListedAsUnclaimed": null
+    }
+  ],
+  "totalPence": 7500,
+  "checks": {
+    "thisMonth": { "status": "WIN", "retrievedAt": "2026-10-05T10:00:00.000Z" },
+    "lastSixMonths": { "status": "WIN", "retrievedAt": "2026-10-05T10:00:05.000Z" },
+    "unclaimed": { "status": "ERROR", "error": { "code": "timeout" } }
+  }
+}
+```
 
 `getPrizes()` fetches all three periods through the same request queue. Its `checks.thisMonth`, `checks.lastSixMonths`, and `checks.unclaimed` each carry a status and retrieval time on success. A failed check carries `status: "ERROR"` and an error code, plus the HTTP status when available. Successful checks still contribute to the total. If all three checks fail, the client throws an `AggregateError` containing their errors in lookup order.
 
@@ -59,7 +129,7 @@ Pass `{ includeRaw: true }` to any method to include the original parsed respons
 
 NS&I may change or restrict this endpoint without notice. Verify important results with the official prize checker.
 
-Unsupported response shapes fail validation.
+The client validates incoming JSON with Zod before normalization. Extra upstream fields are preserved in the optional raw payload. Invalid field types, mismatched holder numbers, and contradictory prize records produce a validation error.
 
 ## License
 

@@ -28,6 +28,7 @@ export interface ParsedPrize extends Prize {
   deduplicationKey: string;
   drawDate: string | null;
 }
+
 export interface ParsedResult {
   prizes: ParsedPrize[];
   status: PrizeStatus;
@@ -35,10 +36,12 @@ export interface ParsedResult {
   retrievedAt: string;
   raw: RawResponse;
 }
+
 export function totalPence(prizes: readonly Prize[]): number {
   const total = prizes.reduce((sum, prize) => sum + prize.amountPence, 0);
   return Number.isSafeInteger(total) ? total : invalid("Total prize value exceeds safe precision");
 }
+
 export function comparePrizes(a: Prize, b: Prize): number {
   return (
     (b.drawMonth ?? "").localeCompare(a.drawMonth ?? "") ||
