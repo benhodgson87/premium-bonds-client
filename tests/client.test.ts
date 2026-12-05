@@ -97,7 +97,11 @@ describe("requests", () => {
     const fetcher = vi
       .fn<typeof fetch>()
       .mockImplementation(async () => Response.redirect("https://example.invalid/target", 307));
-    const client = new PremiumBondsClient({ holderNumber: holder, fetch: fetcher, minIntervalMs: 0 });
+    const client = new PremiumBondsClient({
+      holderNumber: holder,
+      fetch: fetcher,
+      minIntervalMs: 0,
+    });
 
     await expect(client.getPrizes()).rejects.toMatchObject({
       name: "AggregateError",
