@@ -93,7 +93,6 @@ export function formatPrizes(
   outcomes: [
     thisMonth: PromiseSettledResult<ParsedResult>,
     lastSixMonths: PromiseSettledResult<ParsedResult>,
-    unclaimed: PromiseSettledResult<ParsedResult>,
   ],
   options: LookupOptions,
 ): PrizesResult {
@@ -105,16 +104,14 @@ export function formatPrizes(
     );
   }
 
-  const [thisMonth, lastSixMonths, unclaimed] = outcomes;
+  const [thisMonth, lastSixMonths] = outcomes;
   const checks = {
     thisMonth: formatCheckOutcome(thisMonth, options),
     lastSixMonths: formatCheckOutcome(lastSixMonths, options),
-    unclaimed: formatCheckOutcome(unclaimed, options),
   };
   const lookups = [
     ["thisMonth", thisMonth],
     ["lastSixMonths", lastSixMonths],
-    ["unclaimed", unclaimed],
   ] as const;
 
   // Match draws only among records for the same bond and amount.
@@ -157,16 +154,16 @@ export function formatPrizes(
 
     for (const matches of prizesByDraw.values()) {
       const prize = matches[0]!.prize;
-      const lookupMembership = (source: LookupSource): boolean | null => {
-        if (matches.some((entry) => entry.source === source)) {
+      const isThisMonthsDraw = (): boolean | null => {
+        if (matches.some((entry) => entry.source === "thisMonth")) {
           return true;
         }
-        if (checks[source].status === "ERROR") {
+        if (checks.thisMonth.status === "ERROR") {
           return null;
         }
         const ambiguous = entries.some(
           ({ source: candidateSource, prize: candidate }) =>
-            candidateSource === source &&
+            candidateSource === "thisMonth" &&
             (!prize.drawMonth ||
               !candidate.drawMonth ||
               (prize.drawMonth === candidate.drawMonth &&
@@ -176,8 +173,7 @@ export function formatPrizes(
       };
       prizes.push({
         ...formatDatedPrize(prize),
-        isThisMonthsDraw: lookupMembership("thisMonth"),
-        isListedAsUnclaimed: lookupMembership("unclaimed"),
+        isThisMonthsDraw: isThisMonthsDraw(),
       });
     }
   }

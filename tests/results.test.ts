@@ -11,65 +11,61 @@ function clientFor(...responses: Response[]) {
 }
 
 it("merges overlapping lookups, orders prizes and retains raw only by request", async () => {
-  const olderPrize = { ...prize, date: "January 2020" };
-  const result = await clientFor(
-    json(winning()),
-    json(winning([{ ...prize, date: "October 2026" }])),
-    json(winning([olderPrize])),
-  ).getPrizes({ includeRaw: true });
+  const olderPrize = { ...prize, date: "September 2026" };
+  const history = winning([{ ...prize, date: "October 2026" }, olderPrize]);
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(json(winning()))
+    .mockResolvedValueOnce(json(history));
+  const client = new PremiumBondsClient({ holderNumber: holder, minIntervalMs: 0, fetch: fetcher });
+
+  const result = await client.getPrizes({ includeRaw: true });
+
+  const periods = fetcher.mock.calls.map(([, request]) =>
+    request?.body instanceof URLSearchParams
+      ? request.body.get("field_premium_bond_period")
+      : undefined,
+  );
+  expect(periods).toEqual(["this_month", "last_six_month"]);
   expect(result.prizes).toEqual([
     {
       bondNumber: prize.bond_number,
       amountPence: 100050,
       drawMonth: "2026-10",
       isThisMonthsDraw: true,
-      isListedAsUnclaimed: false,
     },
     {
       bondNumber: prize.bond_number,
       amountPence: 100050,
-      drawMonth: "2020-01",
+      drawMonth: "2026-09",
       isThisMonthsDraw: false,
-      isListedAsUnclaimed: true,
     },
   ]);
   expect(result.totalPence).toBe(200100);
-  expect(result.checks).toMatchObject({
-    thisMonth: { status: "OK" },
-    lastSixMonths: { status: "OK" },
-    unclaimed: { status: "OK", raw: winning([olderPrize]) },
+  expect(result.checks).toEqual({
+    thisMonth: { status: "OK", retrievedAt: expect.any(String), raw: winning() },
+    lastSixMonths: { status: "OK", retrievedAt: expect.any(String), raw: history },
   });
 });
 
-it("reports failures separately from verified absence", async () => {
-  const result = await clientFor(
-    new Response(null, { status: 503 }),
-    json(winning()),
-    json(),
-  ).getPrizes();
+it("returns history prizes when this month’s lookup fails", async () => {
+  const result = await clientFor(new Response(null, { status: 503 }), json(winning())).getPrizes();
   expect(result.checks.thisMonth).toEqual({
     status: "ERROR",
     error: { code: "http", httpStatus: 503 },
   });
-  expect(result.checks.unclaimed).toEqual({ status: "OK", retrievedAt: expect.any(String) });
-  expect(result.prizes[0]).toMatchObject({ isThisMonthsDraw: null, isListedAsUnclaimed: false });
+  expect(result.checks.lastSixMonths).toEqual({ status: "OK", retrievedAt: expect.any(String) });
+  expect(result.prizes[0]).toMatchObject({ isThisMonthsDraw: null });
 });
 
 it("throws when every lookup fails", async () => {
-  await expect(clientFor(json({}), json({}), json({})).getPrizes()).rejects.toBeInstanceOf(
-    AggregateError,
-  );
+  await expect(clientFor(json({}), json({})).getPrizes()).rejects.toBeInstanceOf(AggregateError);
 });
 
 it("does not merge undated prizes across sources or assume ambiguous membership", async () => {
   const undated = winning([{ ...prize, date: "unknown" }]);
-  const result = await clientFor(json(undated), json(), json(undated)).getPrizes();
-  expect(result.prizes.map((prize) => [prize.isThisMonthsDraw, prize.isListedAsUnclaimed])).toEqual(
-    [
-      [true, null],
-      [null, true],
-    ],
-  );
+  const result = await clientFor(json(undated), json(undated)).getPrizes();
+  expect(result.prizes.map((prize) => prize.isThisMonthsDraw)).toEqual([true, null]);
 });
 
 it("exposes the compact single-lookup shapes", async () => {
