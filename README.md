@@ -15,17 +15,6 @@ All four methods use the same NS&I endpoint: `POST https://www.nsandi.com/premiu
 
 ## Installation
 
-To try the client from a checkout before its first npm release, run these commands in the repository:
-
-```sh
-npm ci
-npm pack
-```
-
-`npm pack` builds the library and prints the tarball filename. From your consuming project, install that file with `npm install /absolute/path/to/the-tarball.tgz`.
-
-Once the package is published, install it by name:
-
 ```sh
 npm install premium-bonds-client
 ```
