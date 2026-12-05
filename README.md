@@ -21,17 +21,12 @@ npm install premium-bonds-client
 
 ## Usage
 
-Supply the holder number as a string in the constructor. Reuse the same client for subsequent checks.
+Replace `"your-holder-number"` with your NS&I holder number. Reuse the same client for subsequent checks.
 
 ```ts
 import { PremiumBondsClient } from "premium-bonds-client";
 
-const holderNumber = process.env.NSANDI_HOLDER_NUMBER;
-if (!holderNumber?.trim()) {
-  throw new Error("Set NSANDI_HOLDER_NUMBER before running this example");
-}
-
-const client = new PremiumBondsClient({ holderNumber });
+const client = new PremiumBondsClient({ holderNumber: "your-holder-number" });
 const result = await client.getThisMonthsDraw();
 
 console.log(result.status, result.totalPence);
