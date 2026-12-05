@@ -4,12 +4,12 @@ A TypeScript client that calls the same endpoint as the [NS&I Premium Bonds priz
 
 ## Choose a lookup
 
-| What do you want to check?     | Call                                        | NS&I period sent                    |
-| ------------------------------ | ------------------------------------------- | ----------------------------------- |
-| This month’s draw              | [`getThisMonthsDraw()`](#this-months-draw)  | `this_month`                        |
-| Wins in the last six months    | [`getLastSixMonths()`](#last-six-months)    | `last_six_month`                    |
-| Prizes NS&I lists as unclaimed | [`getUnclaimedPrizes()`](#unclaimed-prizes) | `unclaimed_prize`                   |
-| All three together             | [`getPrizes()`](#combined-prizes)           | All three periods, one request each |
+| What do you want to check?       | Call                                        | NS&I period sent                  |
+| -------------------------------- | ------------------------------------------- | --------------------------------- |
+| This month’s draw                | [`getThisMonthsDraw()`](#this-months-draw)  | `this_month`                      |
+| Wins in the last six months      | [`getLastSixMonths()`](#last-six-months)    | `last_six_month`                  |
+| Prizes NS&I lists as unclaimed   | [`getUnclaimedPrizes()`](#unclaimed-prizes) | `unclaimed_prize`                 |
+| This month and six-month history | [`getPrizes()`](#combined-prizes)           | `this_month` and `last_six_month` |
 
 All four methods use the same NS&I endpoint: `POST https://www.nsandi.com/premium-bonds-have-i-won-ajax`. The client sends the holder number in `field_premium_bond_number` and selects the lookup with `field_premium_bond_period` in the form-encoded body.
 
@@ -109,7 +109,7 @@ NS&I lists prizes here after 18 months without a claim. Check `prizes.length`: a
 
 `await client.getPrizes()` → `PrizesResult`
 
-Use this for one list across all three lookups, including older unclaimed prizes. Matching records count once toward `totalPence`. The list is sorted by newest month, highest amount, then bond number, with unknown months last.
+Use this to combine this month’s draw with the last six months of history. Use `getUnclaimedPrizes()` for the separate unclaimed list. Matching records count once toward `totalPence`. The list is sorted by newest month, highest amount, then bond number, with unknown months last.
 
 ```json
 {
@@ -118,25 +118,16 @@ Use this for one list across all three lookups, including older unclaimed prizes
       "bondNumber": "EXAMPLE-A",
       "amountPence": 2500,
       "drawMonth": "2026-10",
-      "isThisMonthsDraw": true,
-      "isListedAsUnclaimed": false
+      "isThisMonthsDraw": true
     },
     {
       "bondNumber": "EXAMPLE-B",
       "amountPence": 5000,
       "drawMonth": "2026-09",
-      "isThisMonthsDraw": false,
-      "isListedAsUnclaimed": false
-    },
-    {
-      "bondNumber": "EXAMPLE-C",
-      "amountPence": 2500,
-      "drawMonth": "2024-01",
-      "isListedAsUnclaimed": true,
       "isThisMonthsDraw": false
     }
   ],
-  "totalPence": 10000,
+  "totalPence": 7500,
   "checks": {
     "thisMonth": {
       "status": "OK",
@@ -145,27 +136,18 @@ Use this for one list across all three lookups, including older unclaimed prizes
     "lastSixMonths": {
       "status": "OK",
       "retrievedAt": "2026-10-05T10:00:05.000Z"
-    },
-    "unclaimed": {
-      "status": "OK",
-      "retrievedAt": "2026-10-05T10:00:10.000Z"
     }
   }
 }
 ```
 
-| Prize flag            | Meaning when true                         |
-| --------------------- | ----------------------------------------- |
-| `isThisMonthsDraw`    | This month’s lookup included this prize.  |
-| `isListedAsUnclaimed` | The unclaimed lookup included this prize. |
+`isThisMonthsDraw` is `true` when this month’s lookup listed the prize, `false` when the successful lookup omitted it, and `null` when the lookup failed or the match is ambiguous. Matching uses bond number, amount, and draw date or month. Records with unknown months stay separate across sources.
 
-A flag is `false` for confirmed absence from that lookup and `null` when the lookup failed or the match is ambiguous. Matching uses bond number, amount, and draw date or month. Records with unknown months stay separate across sources.
-
-Each check reports `OK` when NS&I returns a valid response, even when it contains no prizes. Use the merged prize list and its flags to see what each lookup found.
+Each check reports `OK` when NS&I returns a valid response, even when it contains no prizes.
 
 ### Partial results and errors
 
-Read `checks` before treating the combined total as complete. If the unclaimed request times out, for example, `checks.unclaimed` becomes:
+Read `checks` before treating the combined total as complete. If this month’s lookup times out, `checks.thisMonth` contains this error.
 
 ```json
 {
@@ -176,7 +158,7 @@ Read `checks` before treating the combined total as complete. If the unclaimed r
 }
 ```
 
-The combined result still includes prizes from successful checks, with `isListedAsUnclaimed: null`. If all three lookups fail, the promise rejects with an `AggregateError`; its `errors` array follows request order (this month, last six months, unclaimed).
+The combined result still includes prizes from the successful check. If both lookups fail, the promise rejects with an `AggregateError` containing the errors in request order (this month, then last six months).
 
 Each single-lookup method rejects with a `PremiumBondsError` on failure. Its `code` is `invalid_holder`, `validation`, `http`, `network`, or `timeout`. HTTP failures include `httpStatus`. Zod validates incoming JSON, and the client checks that the records agree with the holder and win status.
 
@@ -194,7 +176,7 @@ Pass `{ includeRaw: true }` to any method. For example, `(await client.getThisMo
 | `minIntervalMs` | `250`                       | Minimum request spacing per client                         |
 | `fetch`         | Native `fetch`              | Injectable transport                                       |
 
-Requests run sequentially per client. Each request starts at least 250 ms after the previous one by default, so the third combined lookup starts at least 500 ms after the first. Queue time is excluded from `timeoutMs`. A timed-out transport must settle before the next request starts, so an injected fetch implementation should honor cancellation. Each client manages its own queue. Requests use no automatic retries, cookies, or redirects.
+Requests run sequentially per client. Each request starts at least 250 ms after the previous one by default. Queue time is excluded from `timeoutMs`. A timed-out transport must settle before the next request starts, so an injected fetch implementation should honor cancellation. Each client manages its own queue. Requests use no automatic retries, cookies, or redirects.
 
 NS&I may change its endpoint. Verify important results with the [official prize checker](https://www.nsandi.com/prize-checker).
 

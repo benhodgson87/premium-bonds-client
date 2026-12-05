@@ -21,7 +21,6 @@ export interface Prize extends BondPrize {
 
 export interface MergedPrize extends Prize {
   isThisMonthsDraw: boolean | null;
-  isListedAsUnclaimed: boolean | null;
 }
 
 export interface SuccessfulCheck {
@@ -40,7 +39,7 @@ export type Check = (Omit<SuccessfulCheck, "status"> & { status: "OK" }) | Faile
 export interface PrizesResult {
   prizes: MergedPrize[];
   totalPence: number;
-  checks: { thisMonth: Check; lastSixMonths: Check; unclaimed: Check };
+  checks: { thisMonth: Check; lastSixMonths: Check };
 }
 
 export interface ThisMonthsDrawResult extends SuccessfulCheck {

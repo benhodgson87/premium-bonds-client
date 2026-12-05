@@ -69,7 +69,6 @@ export class PremiumBondsClient {
     const checks = await Promise.allSettled([
       this.check("this_month"),
       this.check("last_six_month"),
-      this.check("unclaimed_prize"),
     ]);
     return formatPrizes(checks, options);
   }
