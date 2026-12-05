@@ -65,7 +65,7 @@ export interface ClientOptions {
   endpoint?: string;
   timeoutMs?: number;
 
-  /** Minimum start-to-start spacing per client instance; default 5 seconds. */
+  /** Minimum start-to-start spacing per client instance; default 250 ms. */
   minIntervalMs?: number;
   fetch?: typeof globalThis.fetch;
 }

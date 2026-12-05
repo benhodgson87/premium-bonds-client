@@ -194,10 +194,10 @@ Pass `{ includeRaw: true }` to any method. For example, `(await client.getThisMo
 | `holderNumber`  | Required                    | Holder to check                                            |
 | `endpoint`      | NS&I prize-checker AJAX URL | HTTP(S) endpoint override                                  |
 | `timeoutMs`     | `15000`                     | Request and response-body timeout, excluding queue waiting |
-| `minIntervalMs` | `5000`                      | Minimum request spacing per client                         |
+| `minIntervalMs` | `250`                       | Minimum request spacing per client                         |
 | `fetch`         | Native `fetch`              | Injectable transport                                       |
 
-Requests run sequentially per client. At the default spacing, the third combined lookup starts at least ten seconds after the first. Queue time is excluded from `timeoutMs`. A timed-out transport must settle before the next request starts, so an injected fetch implementation should honor cancellation. Each client manages its own queue. Requests use no automatic retries, cookies, or redirects.
+Requests run sequentially per client. Each request starts at least 250 ms after the previous one by default, so the third combined lookup starts at least 500 ms after the first. Queue time is excluded from `timeoutMs`. A timed-out transport must settle before the next request starts, so an injected fetch implementation should honor cancellation. Each client manages its own queue. Requests use no automatic retries, cookies, or redirects.
 
 NS&I may change its endpoint. Verify important results with the [official prize checker](https://www.nsandi.com/prize-checker).
 

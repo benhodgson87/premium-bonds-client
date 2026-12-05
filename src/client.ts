@@ -44,7 +44,7 @@ export class PremiumBondsClient {
     }
 
     this.timeoutMs = options.timeoutMs ?? 15_000;
-    this.minIntervalMs = options.minIntervalMs ?? 5_000;
+    this.minIntervalMs = options.minIntervalMs ?? 250;
 
     this.validateRequestTiming();
 

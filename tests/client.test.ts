@@ -208,20 +208,23 @@ describe("requests", () => {
     }
   });
 
-  it("spaces concurrent requests conservatively", async () => {
+  it.each([
+    { options: {}, interval: 250 },
+    { options: { minIntervalMs: 5000 }, interval: 5000 },
+  ])("spaces request starts by $interval ms", async ({ options, interval }) => {
     vi.useFakeTimers();
 
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => json());
     const client = new PremiumBondsClient({
       holderNumber: holder,
       fetch: fetcher,
-      minIntervalMs: 5000,
+      ...options,
     });
     const first = client.getThisMonthsDraw();
     const second = client.getLastSixMonths();
 
     await first;
-    await vi.advanceTimersByTimeAsync(4999);
+    await vi.advanceTimersByTimeAsync(interval - 1);
 
     expect(fetcher).toHaveBeenCalledTimes(1);
 
