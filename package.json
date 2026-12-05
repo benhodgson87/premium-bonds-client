@@ -1,6 +1,6 @@
 {
   "name": "premium-bonds-client",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Typescript client to programmatically request UK Premium Bonds winnings results from the official NS&I checker endpoint",
   "keywords": [
     "nsandi",

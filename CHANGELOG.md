@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/benhodgson87/premium-bonds-client/compare/v0.1.1...v0.1.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* report unexpected NS&I redirects ([#8](https://github.com/benhodgson87/premium-bonds-client/issues/8)) ([2a2abfc](https://github.com/benhodgson87/premium-bonds-client/commit/2a2abfcfc3319586c1cbe481393e139ceef17e48))
+
 ## [0.1.1](https://github.com/benhodgson87/premium-bonds-client/compare/v0.1.0...v0.1.1) (2026-12-05)
 
 
