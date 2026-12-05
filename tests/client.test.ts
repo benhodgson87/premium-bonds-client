@@ -82,6 +82,32 @@ describe("requests", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it.each([301, 302, 303, 307, 308])("reports redirect %s without retries", async (status) => {
+    const { client, fetcher } = setup(Response.redirect("https://example.invalid/target", status));
+
+    await expect(client.getThisMonthsDraw()).rejects.toMatchObject({
+      code: "redirect",
+      httpStatus: status,
+    });
+
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps individual redirect errors when both lookups fail", async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => Response.redirect("https://example.invalid/target", 307));
+    const client = new PremiumBondsClient({ holderNumber: holder, fetch: fetcher, minIntervalMs: 0 });
+
+    await expect(client.getPrizes()).rejects.toMatchObject({
+      name: "AggregateError",
+      errors: [
+        { code: "redirect", httpStatus: 307 },
+        { code: "redirect", httpStatus: 307 },
+      ],
+    });
+  });
+
   it("reports network failures without exposing underlying sensitive errors", async () => {
     const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new Error(`failed for ${holder}`));
     const client = new PremiumBondsClient({

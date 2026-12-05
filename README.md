@@ -1,6 +1,6 @@
 # Premium Bonds client
 
-A TypeScript client that calls the same endpoint as the [NS&I Premium Bonds prize checker](https://www.nsandi.com/prize-checker). Uses ES modules and supports Node.js 22+ and Cloudflare Workers.
+A TypeScript client that calls the same endpoint as the [NS&I Premium Bonds prize checker](https://www.nsandi.com/prize-checker). Requires Node.js 22+ and uses ES modules.
 
 ## Choose a lookup
 
