@@ -1,16 +1,60 @@
 import { PremiumBondsError } from "./errors.js";
 import { comparePrizes, totalPence, type ParsedPrize, type ParsedResult } from "./response.js";
-import type { Check, LookupOptions, Prize, PrizesResult, SuccessfulCheck } from "./types.js";
+import type {
+  Check,
+  LookupOptions,
+  Prize,
+  PrizesResult,
+  SuccessfulCheck,
+  ThisMonthsDrawResult,
+  LastSixMonthsResult,
+  UnclaimedPrizesResult,
+} from "./types.js";
 
-export function datedPrize({ bondNumber, amountPence, drawMonth }: Prize): Prize {
+function datedPrize({ bondNumber, amountPence, drawMonth }: Prize): Prize {
   return { bondNumber, amountPence, drawMonth };
 }
 
-export function summary(result: ParsedResult, options: LookupOptions): SuccessfulCheck {
+function summary(result: ParsedResult, options: LookupOptions): SuccessfulCheck {
   return {
     status: result.status,
     retrievedAt: result.retrievedAt,
     ...(options.includeRaw && { raw: result.raw }),
+  };
+}
+
+export function formatThisMonthsDraw(
+  result: ParsedResult,
+  options: LookupOptions,
+): ThisMonthsDrawResult {
+  return {
+    ...summary(result, options),
+    drawMonth: result.prizes[0]?.drawMonth ?? null,
+    prizes: result.prizes.map(({ bondNumber, amountPence }) => ({ bondNumber, amountPence })),
+    totalPence: result.totalPence,
+  };
+}
+
+export function formatLastSixMonths(
+  result: ParsedResult,
+  options: LookupOptions,
+): LastSixMonthsResult {
+  return {
+    ...summary(result, options),
+    prizes: result.prizes.map(datedPrize),
+    totalPence: result.totalPence,
+  };
+}
+
+export function formatUnclaimedPrizes(
+  result: ParsedResult,
+  options: LookupOptions,
+): UnclaimedPrizesResult {
+  return {
+    retrievedAt: result.retrievedAt,
+    ...(options.includeRaw && { raw: result.raw }),
+    prizes: result.prizes.map((p) => ({ ...datedPrize(p), isListedAsUnclaimed: true })),
+    totalPence: result.totalPence,
   };
 }
 
@@ -37,7 +81,7 @@ function checkSummary(outcome: PromiseSettledResult<ParsedResult>, options: Look
   };
 }
 
-export function combineChecks(
+export function formatPrizes(
   outcomes: PromiseSettledResult<ParsedResult>[],
   options: LookupOptions,
 ): PrizesResult {

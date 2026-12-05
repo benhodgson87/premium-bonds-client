@@ -1,4 +1,9 @@
-import { combineChecks, summary, datedPrize } from "./results.js";
+import {
+  formatPrizes,
+  formatThisMonthsDraw,
+  formatLastSixMonths,
+  formatUnclaimedPrizes,
+} from "./results.js";
 import { PremiumBondsError, invalid } from "./errors.js";
 import { normalizeResponse, type ParsedResult } from "./response.js";
 import {
@@ -62,36 +67,22 @@ export class PremiumBondsClient {
 
   async getThisMonthsDraw(options: LookupOptions = {}): Promise<ThisMonthsDrawResult> {
     const result = await this.check("this_month");
-    return {
-      ...summary(result, options),
-      drawMonth: result.prizes[0]?.drawMonth ?? null,
-      prizes: result.prizes.map(({ bondNumber, amountPence }) => ({ bondNumber, amountPence })),
-      totalPence: result.totalPence,
-    };
+    return formatThisMonthsDraw(result, options);
   }
 
   async getLastSixMonths(options: LookupOptions = {}): Promise<LastSixMonthsResult> {
     const result = await this.check("last_six_month");
-    return {
-      ...summary(result, options),
-      prizes: result.prizes.map(datedPrize),
-      totalPence: result.totalPence,
-    };
+    return formatLastSixMonths(result, options);
   }
 
   async getUnclaimedPrizes(options: LookupOptions = {}): Promise<UnclaimedPrizesResult> {
     const result = await this.check("unclaimed_prize");
-    return {
-      retrievedAt: result.retrievedAt,
-      ...(options.includeRaw && { raw: result.raw }),
-      prizes: result.prizes.map((p) => ({ ...datedPrize(p), isListedAsUnclaimed: true })),
-      totalPence: result.totalPence,
-    };
+    return formatUnclaimedPrizes(result, options);
   }
 
   async getPrizes(options: LookupOptions = {}): Promise<PrizesResult> {
     const checks = await Promise.allSettled(checkModes.map((mode) => this.check(mode)));
-    return combineChecks(checks, options);
+    return formatPrizes(checks, options);
   }
 
   private check(mode: CheckMode): Promise<ParsedResult> {
