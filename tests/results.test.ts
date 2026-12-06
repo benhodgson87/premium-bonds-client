@@ -85,7 +85,7 @@ it("exposes the compact single-lookup shapes", async () => {
     retrievedAt: expect.any(String),
   });
   expect(await client.getUnclaimedPrizes({ includeRaw: true })).toEqual({
-    prizes: [{ ...normalized, isListedAsUnclaimed: true }],
+    prizes: [normalized],
     totalPence: 100050,
     retrievedAt: expect.any(String),
     raw: { ...base, status: "win", history: [prize] },

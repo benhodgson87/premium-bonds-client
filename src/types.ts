@@ -54,7 +54,7 @@ export interface LastSixMonthsResult extends SuccessfulCheck {
 }
 
 export interface UnclaimedPrizesResult extends Omit<SuccessfulCheck, "status"> {
-  prizes: (Prize & { isListedAsUnclaimed: true })[];
+  prizes: Prize[];
   totalPence: number;
 }
 

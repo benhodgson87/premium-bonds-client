@@ -52,10 +52,7 @@ export function formatUnclaimedPrizes(
 ): UnclaimedPrizesResult {
   return {
     ...responseDetails(result, options),
-    prizes: result.prizes.map((prize) => ({
-      ...formatDatedPrize(prize),
-      isListedAsUnclaimed: true,
-    })),
+    prizes: result.prizes.map(formatDatedPrize),
     totalPence: result.totalPence,
   };
 }
