@@ -96,8 +96,7 @@ NS&I lists prizes here after 18 months without a claim. Check `prizes.length`: a
     {
       "bondNumber": "EXAMPLE-C",
       "amountPence": 2500,
-      "drawMonth": "2024-01",
-      "isListedAsUnclaimed": true
+      "drawMonth": "2024-01"
     }
   ],
   "totalPence": 2500,
